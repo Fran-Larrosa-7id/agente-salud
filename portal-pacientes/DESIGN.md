@@ -71,6 +71,7 @@ Los tipos de estudio tienen tiles de 40px con fondo suave y un ícono (`.ty-*`).
 | `.hrow` | Filas del resumen de Mi salud: tile, título, resumen real o texto de vacío, cantidad y chevron. |
 | `.chip` / `.tabs` / `.seg` | Filtros: el chip activo es mint. Las pestañas tienen un subrayado con `scaleX` y muestran el conteo solo si es mayor que 0. El segmentado es estilo iOS, con botones de 44px. |
 | `.badge` | 28px. Variantes `b-success`, `b-warning`, `b-neutral` y `b-new`. Llevan ícono de 15px. |
+| `.study-title .b-new` | Etiqueta «Nuevo» junto al título de un estudio recién agregado. Se conserva en el navegador por cuenta hasta abrir el detalle. |
 | `details.disclosure` / `.qa` | Contenido desplegable ("Estudios no disponibles", preguntas de Ayuda). Arranca cerrado. La biblioteca conserva el estado de apertura cuando se actualiza en la misma vista. Las filas no disponibles agrupan las acciones secundarias en un desplegable de tres puntos. |
 | `.settings` / `.set-row` | Filas de ajustes de Mi cuenta: tamaño de texto y Google Drive, con badge de estado. |
 | `.manage` | Bloque "Biblioteca y Drive" del detalle: ocultar o mostrar, y enviar a la papelera. |

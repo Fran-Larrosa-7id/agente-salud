@@ -217,6 +217,8 @@ test('Drive lifecycle: hidden preferences survive sync, restore, safe reimport a
   try {
     const input = { ownerUserId: a.id, jobId: randomUUID(), file, study, signal: new AbortController().signal };
     const saved = await drive.upload(input);
+    assert.equal(saved.catalogCreated, true);
+    assert.equal(db.study(a.id, saved.id)!.catalogCreated, undefined);
     assert.equal(db.setHidden(b.id, saved.id, true), null);
     assert.equal(db.setHidden(a.id, saved.id, true)!.hidden, true);
     await drive.reconcile(a.id); assert.equal(db.study(a.id, saved.id)!.hidden, true);
@@ -244,6 +246,7 @@ test('Drive lifecycle: hidden preferences survive sync, restore, safe reimport a
     const manualReimport = { ...input, study: { ...study, date: '2026-01-02', title: 'Nuevo título sintético' } };
     const [replacement, duplicate] = await Promise.all([drive.upload(manualReimport), drive.upload(manualReimport)]);
     assert.equal(replacement.id, saved.id); assert.equal(replacement.remoteFileId, newId);
+    assert.equal(replacement.catalogCreated, false);
     assert.equal(duplicate.remoteFileId, newId); assert.equal(replacement.sha256, saved.sha256);
     assert.equal(replacement.createdAt, saved.createdAt);
     assert.equal(replacement.date, saved.date);

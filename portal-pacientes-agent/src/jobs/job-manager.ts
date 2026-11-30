@@ -54,6 +54,7 @@ export interface ManagerDeps {
  */
 export class JobManager {
   private readonly jobs = new Map<string, Entry>();
+  private readonly reportedCreations = new WeakSet<object>();
   private readonly pendingSweep?: NodeJS.Timeout;
 
   constructor(private readonly deps: ManagerDeps) {
@@ -246,9 +247,14 @@ export class JobManager {
           if (e.job.isTerminal) return;
           // A verified remote object and committed catalog are required; never trust a browser ack in this mode.
           if (saved.ownerUserId !== e.job.ownerUserId || saved.status !== 'stored' || !saved.remoteFileId || !saved.id || saved.sha256 !== file.sha256 || saved.bytes !== file.bytes || saved.kind !== file.kind || saved.mimeType !== file.mimeType) throw new CloudError('DRIVE_UPLOAD_FAILED');
+          if (record.storedStudyId !== saved.id || !record.catalogCreated) {
+            // Simultaneous uploads can share a single committed result.
+            record.catalogCreated = saved.catalogCreated === true && !this.reportedCreations.has(saved);
+            if (record.catalogCreated) this.reportedCreations.add(saved);
+          }
           record.storedStudyId = saved.id; record.storageBackend = 'google_drive';
           e.portalAcks.add(ackKey); e.delivered.add(file.id);
-          e.job.push('storage_stored', { studyId: study.id, fileId: file.id, storedStudyId: saved.id });
+          e.job.push('storage_stored', { studyId: study.id, fileId: file.id, storedStudyId: saved.id, catalogCreated: record.catalogCreated });
         }
         this.completeIfPersisted(e);
       } catch (error) {

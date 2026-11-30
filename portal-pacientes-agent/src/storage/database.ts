@@ -14,6 +14,8 @@ export interface StoredStudy {
   md5Checksum?: string;
   unavailableReason?: 'trashed' | 'inaccessible';
   availabilityRevision?: string;
+  /** Resultado transitorio de commitUpload, fuera del registro persistido. */
+  catalogCreated?: boolean;
   hidden?: boolean;
 }
 export interface OAuthAttempt { purpose: 'login' | 'drive'; nonce: string; verifier: string; ownerId?: string; sessionHash?: string; jobId?: string }
@@ -265,7 +267,9 @@ export class PortalDatabase {
       }
       if (options && 'expected' in options) this.sql.prepare("UPDATE file_uploads SET remote_id=?,status='stored',session_cipher=NULL WHERE owner_id=? AND idempotency_key=?")
         .run(saved.remoteFileId, owner, saved.sha256);
-      this.sql.exec('COMMIT'); return this.withPreference(saved.ownerUserId, saved);
+      this.sql.exec('COMMIT');
+      const result = this.withPreference(owner, saved);
+      return options && 'expected' in options ? { ...result, catalogCreated: !previous } : result;
     } catch (error) { this.sql.exec('ROLLBACK'); throw error; }
   }
   observeAvailability(expected: StoredStudy, result: { folderId: string } | { reason: 'trashed' | 'inaccessible' }): StoredStudy | null {

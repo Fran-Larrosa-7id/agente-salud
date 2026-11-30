@@ -35,9 +35,11 @@
       if (generation !== P.identityGeneration) return [];
       P.driveStatus = result.drive;
       P.cloudSyncError = result.syncError || null;
+      const readState = new Map(P.db.studies.map(study => [study.id, study.isNew]));
       const studies = result.studies.map(record => {
         const institution = P.INSTITUTIONS.find(item => item.live === record.providerId);
-        return { id: 'drive-' + record.id, name: record.title || (record.providerId === 'percamb' ? 'Resultados de laboratorio' : institution ? 'Estudio de imágenes' : 'Estudio'),
+        const id = 'drive-' + record.id;
+        return { id, isNew: readState.get(id), name: record.title || (record.providerId === 'percamb' ? 'Resultados de laboratorio' : institution ? 'Estudio de imágenes' : 'Estudio'),
           type: record.providerId === 'percamb' ? 'laboratorio' : institution ? 'imagenes' : 'otros', date: record.date || '', studyDate: record.date || '', reportDate: null,
           inst: institution ? institution.id : 'yo', provider: record.providerId, sourceKey: record.sourceStudyKey,
           status: record.status === 'stored' ? 'disponible' : 'no_disponible', remoteStatus: record.status, unavailableReason: record.unavailableReason, hidden: !!record.hidden,

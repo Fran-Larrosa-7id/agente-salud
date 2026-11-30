@@ -46,6 +46,7 @@
       P.accountId = id;
       P.STORE_KEY = id === 'legacy' ? 'portal_pacientes_v1' : id ? 'portal_pacientes_google_' + id : null;
       P.db = P.STORE_KEY ? load() : seed();
+      if (P.ui) P.ui.justImported = null;
       if (P.files && P.files.setScope) P.files.setScope(id);
       if (P.closeAllOverlays) P.closeAllOverlays();
     }

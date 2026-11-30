@@ -430,6 +430,8 @@ label:has(> input[type="checkbox"]) > input, label:has(> input[type="radio"]) > 
 .study:has(.study-status:empty) { grid-template-columns: 40px minmax(0, 1fr) minmax(0, 220px) 100px 20px; }
 .study-status:empty { display: none; }
 .study-main { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
+.study-title { display: flex; align-items: center; gap: 4px 8px; min-width: 0; }
+.study-title .badge { flex-shrink: 0; }
 .study-name { font-weight: 600; font-size: 1rem; color: var(--navy); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .study-meta { font-size: 0.875rem; color: var(--text-muted); }
 .study-meta-m { display: none; font-size: 0.875rem; color: var(--text-muted); }
@@ -632,6 +634,8 @@ label:has(> input[type="checkbox"]) > input, label:has(> input[type="radio"]) > 
   .study-meta { display: none; }
   .study-meta-m { display: block; }
   .study-name { white-space: normal; }
+  .study-title { flex-wrap: wrap; }
+  .study-title .study-name { overflow-wrap: anywhere; }
   .ov { padding: 0; align-items: flex-end; }
   .ov-panel { max-width: none; border-radius: 20px 20px 0 0; max-height: 92vh; transform: translateY(40px); }
   .ov-xl .ov-panel { height: 94vh; }

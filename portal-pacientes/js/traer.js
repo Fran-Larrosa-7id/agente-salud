@@ -15,6 +15,7 @@
 
   P.startFlow = function (query) {
     F.run++;
+    P.ui.justImported = null;
     liveClose(!(query && query.get('job') === F.live?.jobId));
     Object.assign(F, { step: 'select', inst: null, found: [], selected: new Set(), q: '', more: false, saved: [], existing: [], live: null, recovering: false });
     const pre = query && query.get('inst');
@@ -31,7 +32,7 @@
           const institution = P.INSTITUTIONS.find(item => item.live === snap.provider);
           if (institution) F.inst = institution.id;
           F.recovering = false;
-          if (snap.state === 'COMPLETED') { location.hash = '#/estudios'; return; }
+          if (snap.state === 'COMPLETED' && P.storageBackend !== 'google_drive') { location.hash = '#/estudios'; return; }
           liveBegin(resumeJob, snap.remoteLogin);
           onLiveEvent(F.live, 'snapshot', snap);
         } catch (error) {
@@ -408,7 +409,7 @@
     P.db.activity.unshift({ at: P.toISO(P.TODAY), text: 'Trajiste ' + P.plural(chosen.length, 'estudio', 'estudios'), sub: P.inst(F.inst).name });
     P.save();
     F.saved = chosen;
-    P.ui.justImported = { inst: F.inst, count: chosen.length };
+    P.ui.justImported = { inst: F.inst, ids: chosen.map(study => study.id) };
     go('success');
   };
 
@@ -420,11 +421,11 @@
     const all = F.saved.concat(existing);
     return (
       '<div class="done-mark done-mark-lg" aria-hidden="true"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-16"/></svg></div>' +
-      '<h1 class="flow-title center">' + (n ? '¡Listo! Tus estudios ya están en tu historial.' : 'Estos estudios ya estaban en tu portal.') + '</h1>' +
-      '<p class="flow-sub center">' + (n ? '<b>' + P.plural(n, 'estudio agregado', 'estudios agregados') + '</b> desde ' + i.name + '. También los vas a encontrar en Documentos y en tu Historial.' : 'No creamos copias. Podés consultarlos en Estudios y Documentos.') +
-      (existing.length ? '<br>' + P.plural(existing.length, 'Estudio que ya estaba', 'Estudios que ya estaban') + ' guardado' + (existing.length === 1 ? '' : 's') + ' en tu portal.' : '') + '</p>' +
+      '<h1 class="flow-title center">' + (n ? '¡Listo! Tus estudios ya están en tu historial.' : 'Tus estudios están disponibles.') + '</h1>' +
+      '<p class="flow-sub center">' + (n ? '<b>' + P.plural(n, 'estudio agregado', 'estudios agregados') + '</b> desde ' + i.name + '. También los vas a encontrar en Documentos y en tu Historial.' : 'Podés consultarlos en Estudios y Documentos.') +
+      (existing.length ? '<br>' + P.plural(existing.length, 'estudio ya registrado', 'estudios ya registrados') + ' en tu portal.' : '') + '</p>' +
       '<ul class="success-list">' + all.map((s, k) =>
-        '<li style="--i:' + k + '">' + ic('check', 18) + '<span class="sl-name">' + P.esc(s.name) + (F.saved.includes(s) ? '' : ' · Ya estaba guardado') + '</span><span class="num muted">' + P.fmt(s.date) + '</span>' +
+        '<li style="--i:' + k + '">' + ic('check', 18) + '<span class="sl-name">' + P.esc(s.name) + (F.saved.includes(s) ? '' : ' · Estudio existente') + '</span><span class="num muted">' + P.fmt(s.date) + '</span>' +
         (s.file ? '<button type="button" class="btn btn-secondary btn-sm sl-dl" data-action="doc-download" data-id="doc-' + s.id + '" aria-label="Descargar ' + (s.file.kind === 'DICOM_ZIP' ? 'estudio DICOM' : 'PDF') + ' del ' + P.fmt(s.date) + '">' + ic('download', 16) + '<span>' + (s.file.kind === 'DICOM_ZIP' ? 'ZIP DICOM' : 'PDF') + '</span></button>' : '') +
         '</li>').join('') + '</ul>' +
       '<p class="flow-sub center">' + (P.storageBackend === 'google_drive' ? 'Guardados en tu Google Drive. Podés verlos desde otro dispositivo ingresando con la misma cuenta Google.' : 'Los archivos quedan guardados en este navegador y dispositivo. No se sincronizan con otros equipos; si borrás sus datos, se eliminan.') + '</p>' +
@@ -1047,14 +1048,14 @@
     const storageFailed = phase === 'importing' && F.live && !!F.live.storageError;
     const cur = failed ? -2 : ORDER[phase] === undefined ? -1 : ORDER[phase];
     const st = (n) => (cur > n ? 'done' : cur === n ? 'active' : 'pending');
-    const head = phase === 'stored' ? P.badge('success', 'Listo', 'check') : existing ? P.badge('success', 'Ya estaba', 'check') : failed ? P.badge('danger', importFailed ? 'No se guardó' : 'No se pudo traer', 'alert') : storageFailed ? P.badge('danger', 'Guardado pendiente', 'alert') : cur >= 0 ? P.badge('info', 'En curso', 'clock') : P.badge('neutral', 'En espera', 'clock');
+    const head = phase === 'stored' ? P.badge('success', 'Listo', 'check') : existing ? P.badge('success', 'Estudio existente', 'check') : failed ? P.badge('danger', importFailed ? 'No se guardó' : 'No se pudo traer', 'alert') : storageFailed ? P.badge('danger', 'Guardado pendiente', 'alert') : cur >= 0 ? P.badge('info', 'En curso', 'clock') : P.badge('neutral', 'En espera', 'clock');
     return (
       '<li class="dl-study' + (cur >= 0 && cur < 5 && !storageFailed ? ' is-current' : '') + (failed || storageFailed ? ' is-failed' : '') + '">' +
       '<div class="dl-head">' + P.typeTile(s.provider === 'centrodm' || s.provider === 'rdcchacabuco' ? 'imagenes' : 'laboratorio') + '<span class="dl-name">' + studyLabel(s) +
       (s.provider === 'rdcchacabuco' ? (s.studyType ? '<small>' + P.esc(s.studyType) + ' · Documento PDF</small>' : '<small>Documento PDF</small>') : s.provider === 'centrodm' ? (s.modality ? '<small>Modalidad ' + P.esc(s.modality) + '</small>' : '') : s.protocol ? '<small>Protocolo <span class="num">' + P.esc(s.protocol) + '</span></small>' : '') + '</span>' + head + '</div>' +
       (phase === 'importing' && F.live && F.live.progress[s.id] ? '<p role="status">' + (storageFailed ? 'Confirmado en Drive: ' : 'Guardando en Drive: ') + P.fmtBytes(F.live.progress[s.id].bytes) + ' de ' + P.fmtBytes(F.live.progress[s.id].total) + '</p>' : '') +
       (existing
-        ? '<p class="dl-fail">Este estudio ya está en tu portal. No creamos otra copia.</p>'
+        ? '<p class="dl-fail">Este estudio está disponible en su registro original.</p>'
         : failed
         ? '<p class="dl-fail">' + (importFailed ? 'No pudimos guardar el archivo original junto con su estudio en el Portal.' : 'El asistente no encontró el documento de este estudio. Podés intentarlo de nuevo más tarde.') + '</p>'
         : '<ol class="plist plist-sm">' + DL_STEPS.map((x, n) => {
@@ -1104,14 +1105,23 @@
     const identityGeneration = P.identityGeneration;
     if (L.scope !== P.accountId) return;
     if (P.storageBackend === 'google_drive') {
-      if (!d.storedStudyId) { if (L.phase[d.studyId] !== 'stored') L.phase[d.studyId] = L.storageError ? 'importing' : 'verifying'; refreshDownload(); return; }
-      if (L.storing.has(d.studyId) || L.phase[d.studyId] === 'stored') return;
+      if (L.storing.has(d.studyId) || ['stored', 'existing'].includes(L.phase[d.studyId])) return;
+      if (!d.storedStudyId) { L.phase[d.studyId] = L.storageError ? 'importing' : 'verifying'; refreshDownload(); return; }
       L.storing.add(d.studyId);
       await P.syncCloudCatalog(false);
       if (identityGeneration !== P.identityGeneration || L.closed) return;
       const saved = P.db.studies.find(study => study.file && study.file.catalogId === d.storedStudyId && study.remoteStatus === 'stored');
-      if (saved) { L.phase[d.studyId] = 'stored'; L.saved.push(saved); }
-      else L.storageError = P.cloudSyncError || 'DRIVE_UPLOAD_FAILED';
+      if (saved) {
+        const created = d.catalogCreated === true;
+        L.phase[d.studyId] = created ? 'stored' : 'existing';
+        if (created) {
+          if (saved.isNew === undefined) { saved.isNew = true; P.save(); }
+          if (!L.saved.some(study => study.id === saved.id)) L.saved.push(saved);
+          L.existing = L.existing.filter(study => study.id !== saved.id);
+        } else if (![...L.saved, ...L.existing].some(study => study.id === saved.id)) {
+          L.existing.push(saved);
+        }
+      } else L.storageError = P.cloudSyncError || 'DRIVE_UPLOAD_FAILED';
       L.storing.delete(d.studyId); refreshDownload(); maybeFinish(L); return;
     }
     if (L.storing.has(d.studyId) || ['stored', 'existing'].includes(L.phase[d.studyId])) return;
@@ -1168,7 +1178,7 @@
         requestedBy: 'Sin dato en el documento', protocol: ext.protocol || '', providerStatus: ext.status || '',
         status: 'disponible', pages: 0, images: 0, results: null, size: P.fmtBytes(blob.size),
         importedAt: d.importedAt || new Date().toISOString(), importedBy: d.importedBy || 'agent',
-        isNew: true, origin: 'agente', file: { key: fileKey, bytes: blob.size, sha256, kind, mimeType },
+        isNew: prev ? prev.isNew : true, origin: 'agente', file: { key: fileKey, bytes: blob.size, sha256, kind, mimeType },
       };
       if (prev) Object.assign(prev, study);
       else { targetStudy = study; P.db.studies.push(study); }
@@ -1179,7 +1189,7 @@
       if (previous && previous.file && previous.file.key !== fileKey) await deletePortalFileIfUnused(previous.file.key);
       fileStored = false;
       metadataChanged = false;
-      if (sameStudy) {
+      if (previous) {
         L.phase[d.studyId] = 'existing';
         L.existing.push(targetStudy);
       } else {
@@ -1217,7 +1227,7 @@
     }
     F.saved = L.saved;
     F.existing = L.existing;
-    P.ui.justImported = L.saved.length ? { inst, count: L.saved.length } : null;
+    P.ui.justImported = L.saved.length ? { inst, ids: L.saved.map(study => study.id) } : null;
     setTimeout(() => { if (F.live === L) go('success'); }, P.reducedMotion() ? 0 : 500);
   }
 

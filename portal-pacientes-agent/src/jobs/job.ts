@@ -19,6 +19,7 @@ export interface ExternalStudy {
 
 export interface JobFileInfo {
   storedStudyId?: string;
+  catalogCreated?: boolean;
   storageBackend?: 'google_drive';
   id: string;
   studyId: string;

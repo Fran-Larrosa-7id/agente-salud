@@ -290,11 +290,13 @@
     const count = (t) => all.filter((s) => t === 'todos' || s.type === t).length;
     const types = [['todos', 'Todos'], ['laboratorio', 'Laboratorio'], ['imagenes', 'Imágenes'], ['otros', 'Otros']];
     const ji = P.ui.justImported;
+    const importedLabels = ji?.ids.some(id => all.some(study => study.id === id && study.isNew));
 
     const html =
       pageHead('Estudios', 'Resultados e informes de todas tus instituciones, en un solo lugar.',
         '<a class="btn btn-accent btn-lg head-cta" href="#/traer">' + ic('import', 20) + 'Traer mis estudios</a>') +
-      (ji ? '<div class="notice" role="status">' + P.mono(ji.inst, 'md') + '<p><b>Agregaste ' + P.plural(ji.count, 'estudio', 'estudios') + ' de ' + P.inst(ji.inst).name + '.</b> Están marcados como «Nuevo».</p>' +
+      (ji?.ids.length ? '<div class="notice" role="status">' + P.mono(ji.inst, 'md') + '<p><b>Agregaste ' + P.plural(ji.ids.length, 'estudio', 'estudios') + ' de ' + P.inst(ji.inst).name + '.</b>' +
+        (importedLabels ? ' Buscá la etiqueta «Nuevo» en los estudios que todavía no abriste.' : '') + '</p>' +
         '<button class="icon-btn" type="button" data-action="dismiss-import" aria-label="Cerrar aviso">' + ic('x', 20) + '</button></div>' : '') +
       (all.length
         ? '<div class="toolbar">' +

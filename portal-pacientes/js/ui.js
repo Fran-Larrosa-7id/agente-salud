@@ -72,7 +72,6 @@
     if (s.remoteStatus === 'remote_missing') return P.badge('warning', 'No disponible en Drive', 'alert');
     if (s.file && s.file.storageBackend === 'google_drive') return full ? P.badge('success', 'Guardado en Drive', 'check') : '';
     if (s.status === 'pendiente') return P.badge('warning', 'Resultado pendiente', 'clock');
-    if (s.isNew) return P.badge('new', 'Nuevo', 'sparkle');
     return '';
   };
 
@@ -81,13 +80,16 @@
     return '<span class="ty ' + t.cls + (size === 'lg' ? ' ty-lg' : '') + '" aria-hidden="true">' + P.icon(t.icon, size === 'lg' ? 26 : 22) + '</span>';
   };
 
+  const studyTitle = s => '<span class="study-title"><span class="study-name">' + P.esc(s.name) + '</span>' +
+    (s.isNew ? P.badge('new', 'Nuevo') : '') + '</span>';
+
   P.studyRow = (s) => {
     const t = P.TYPES[s.type];
     const extra = s.results ? P.plural(s.results.length, 'valor', 'valores') : s.images ? P.plural(s.images, 'imagen', 'imágenes') : s.status === 'pendiente' ? 'En proceso' : '';
     return (
       '<li><a class="study" href="#/estudios/' + s.id + '">' +
       P.typeTile(s.type) +
-      '<span class="study-main"><span class="study-name">' + P.esc(s.name) + '</span>' +
+      '<span class="study-main">' + studyTitle(s) +
       '<span class="study-meta">' + t.label + (extra ? ' · ' + extra : '') + '</span>' +
       '<span class="study-meta-m">' + P.esc(P.inst(s.inst).name) + ' · <span class="num">' + P.fmt(s.date) + '</span></span></span>' +
       '<span class="study-inst">' + P.instBadge(s.inst) + '</span>' +
@@ -101,7 +103,7 @@
   /* Variante compacta (Inicio): nombre + tipo + institución, a la derecha fecha y estado. */
   P.studyRowCompact = (s) =>
     '<li><a class="study-c" href="#/estudios/' + s.id + '">' + P.typeTile(s.type) +
-    '<span class="study-main"><span class="study-name">' + P.esc(s.name) + '</span>' +
+    '<span class="study-main">' + studyTitle(s) +
     '<span class="study-c-meta">' + P.TYPES[s.type].label + '<span class="prov-sep" aria-hidden="true"></span>' + P.instBadge(s.inst) + '</span></span>' +
     '<span class="study-c-right"><span class="num">' + P.fmt(s.date) + '</span>' + P.studyStatus(s) + '</span>' +
     P.icon('chevron-right', 20, 'chev') + '</a></li>';

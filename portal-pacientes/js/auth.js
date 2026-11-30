@@ -62,7 +62,7 @@
     '<span><span class="brand-name">Portal de Pacientes</span><span class="brand-sub">Vertical Salud</span></span></div></div></header>';
   const foot = '<footer class="auth-foot"><div class="auth-wrap">Una solución de 7Ideas · Vertical Salud</div></footer>';
 
-  const hero = '<div class="auth-hero"><h1 class="auth-h" tabindex="-1">Tus resultados, sin salir a buscarlos.</h1>' +
+  const hero = '<div class="auth-hero"><h1 class="auth-h" tabindex="-1">Tus resultados, <span class="auth-h-accent">sin salir a buscarlos.</span></h1>' +
     '<p class="auth-lead">Traemos tus análisis y estudios de imágenes de cada institución y los guardamos en tu propio Google Drive. Todo en un solo lugar, cuando lo necesites.</p></div>';
 
   /* Ilustraciones vectoriales de «¿Cómo funciona?». Decorativas (aria-hidden): el texto del paso
@@ -148,7 +148,7 @@
   const photo = '<div class="auth-photo" aria-hidden="true"><img src="css/img/acceso-ventana.jpg?v=1" alt="" width="2048" height="1365" decoding="async" fetchpriority="high"></div>';
   const toast = '<div class="auth-toast" aria-hidden="true"><span class="auth-toast-ok">' + ic('check', 18) + '</span><span><b>Tu ecografía ya está acá</b><span>RDC Chacabuco · Ejemplo</span></span></div>';
   const quick = '<ol class="auth-quick">' + ['Entrás con tu cuenta de Google', 'Elegís tu laboratorio o centro de imágenes', 'Tus estudios quedan guardados y ordenados']
-    .map((t, i) => '<li><span class="auth-quick-n" aria-hidden="true">' + (i + 1) + '</span>' + t + '</li>').join('') + '</ol>';
+    .map((t, i) => '<li style="--i:' + i + '"><span class="auth-quick-n" aria-hidden="true">' + (i + 1) + '</span>' + t + '</li>').join('') + '</ol>';
 
   function layout(card, opts) {
     const o = opts || {};
@@ -234,6 +234,13 @@
       const io = new IntersectionObserver(entries => entries.forEach(e => e.target.classList.toggle('is-playing', e.isIntersecting)), { threshold: 0.35 });
       ills.forEach(el => io.observe(el));
     } else ills.forEach(el => el.classList.add('is-playing'));
+    // Los tres pasos se cuentan una sola vez, cuando aparecen en pantalla. Se arman antes de pintar para que no parpadeen.
+    const quick = document.querySelector('.auth-quick');
+    if (quick && 'IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      quick.classList.add('is-armed');
+      const qo = new IntersectionObserver(entries => { if (entries.some(e => e.isIntersecting)) { quick.classList.add('is-on'); qo.disconnect(); } }, { threshold: 0.6 });
+      qo.observe(quick);
+    }
     const g = document.querySelector('[data-google-start]');
     if (g) g.addEventListener('click', (e) => {
       if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;

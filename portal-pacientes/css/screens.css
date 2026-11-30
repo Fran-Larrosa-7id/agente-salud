@@ -472,7 +472,7 @@
 .auth-toast {
   position: absolute; z-index: 2; top: 232px; right: max(16px, env(safe-area-inset-right)); display: flex; align-items: center; gap: 12px;
   padding: 10px 16px 10px 10px; background: #fff; border-radius: 16px; box-shadow: 0 2px 4px rgba(16, 42, 67, 0.08), 0 24px 48px -16px rgba(16, 42, 67, 0.35);
-  animation: auth-toast-in 900ms var(--ease-drawer) 700ms both;
+  animation: auth-toast-in 900ms var(--ease-drawer) 2100ms both;
 }
 .auth-toast b { display: block; font-size: 0.9375rem; color: var(--navy); line-height: 1.3; }
 .auth-toast b + span { display: block; font-size: 0.8125rem; color: var(--text-muted); }
@@ -493,11 +493,24 @@
   font-size: clamp(2.125rem, 1.4rem + 3vw, 4rem); line-height: 1.06; font-weight: 700; letter-spacing: -0.032em;
   color: var(--navy); max-width: 14ch; text-wrap: balance;
 }
+.auth-h-accent { color: var(--teal-ink); }
 .auth-lead { margin-top: 16px; max-width: 46ch; font-size: 1.0625rem; line-height: 1.6; color: #3f4b5f; }
 /* Tres pasos breves debajo del ingreso: qué va a pasar antes de tocar el botón. */
-.auth-quick { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 14px; }
-.auth-quick li { display: flex; align-items: center; gap: 14px; font-size: 1rem; font-weight: 500; color: var(--navy); }
-.auth-quick-n { display: grid; place-items: center; flex-shrink: 0; width: 30px; height: 30px; border-radius: 50%; background: var(--navy); color: #fff; font-size: 0.8125rem; font-weight: 700; }
+.auth-quick { position: relative; list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 20px; }
+/* Riel que une los pasos: gris de base y una línea teal que baja del 1 al 3. */
+.auth-quick::before, .auth-quick::after { content: ""; position: absolute; left: 14px; top: 15px; bottom: 15px; width: 2px; border-radius: 2px; background: var(--line); }
+.auth-quick::after { background: var(--teal); transform-origin: top; }
+.auth-quick li { position: relative; z-index: 1; display: flex; align-items: center; gap: 14px; font-size: 1rem; font-weight: 500; color: var(--navy); }
+.auth-quick-n { display: grid; place-items: center; flex-shrink: 0; width: 30px; height: 30px; border-radius: 50%; background: var(--teal); color: #fff; box-shadow: 0 0 0 4px #faf7f3; font-size: 0.8125rem; font-weight: 700; }
+.auth-quick.is-armed::after { transform: scaleY(0); }
+.auth-quick.is-armed li { opacity: 0.45; }
+.auth-quick.is-armed .auth-quick-n { background: #fff; color: var(--teal-ink); box-shadow: 0 0 0 2px var(--teal) inset, 0 0 0 4px #faf7f3; }
+.auth-quick.is-on::after { animation: quick-rail 1100ms var(--ease-in-out) 250ms forwards; }
+.auth-quick.is-on li { animation: quick-step 500ms var(--ease-out) forwards; animation-delay: calc(var(--i) * 480ms + 200ms); }
+.auth-quick.is-on .auth-quick-n { animation: quick-dot 500ms var(--ease-out) forwards; animation-delay: calc(var(--i) * 480ms + 200ms); }
+@keyframes quick-rail { to { transform: scaleY(1); } }
+@keyframes quick-step { to { opacity: 1; } }
+@keyframes quick-dot { 50% { transform: scale(1.18); } to { transform: scale(1); background: var(--teal); color: #fff; box-shadow: 0 0 0 0 var(--teal) inset, 0 0 0 4px #faf7f3; } }
 
 /* Tarjeta de acceso */
 .auth-card { padding: 24px 20px; background: var(--surface); border: 1px solid var(--border); border-radius: 20px; box-shadow: 0 18px 48px rgba(15, 42, 67, 0.12), 0 2px 6px rgba(15, 42, 67, 0.05); }

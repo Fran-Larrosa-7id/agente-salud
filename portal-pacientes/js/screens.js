@@ -67,7 +67,7 @@
      ===================================================================== */
   const SALUD_TABS = [
     ['resumen', 'Resumen'],
-    ['antecedentes', 'Antecedentes'],
+    ['antecedentes', 'Enfermedades y cirugías'],
     ['alergias', 'Alergias'],
     ['medicacion', 'Medicación'],
     ['vacunas', 'Vacunas'],
@@ -84,8 +84,8 @@
       ).join('') + '</div>';
 
     if (!counts.antecedentes && !counts.alergias && !P.db.meds.length && !counts.vacunas) {
-      return { title: 'Mi salud', html: pageHead('Mi salud', 'Tus alergias, medicación, vacunas y antecedentes, con el origen de cada dato.') +
-        P.empty({ icon: 'heart', title: 'Tu ficha de salud todavía está vacía', text: 'Acá se van a juntar tus alergias, medicación, vacunas y antecedentes. Por ahora, las instituciones que conectaste envían estudios, no estos datos.', action: '<a class="btn btn-secondary" href="#/estudios">' + ic('flask', 20) + 'Ver mis estudios</a>' }) };
+      return { title: 'Mi salud', html: pageHead('Mi salud', 'Tus alergias, medicación, vacunas, enfermedades y cirugías previas, con el origen de cada dato.') +
+        P.empty({ icon: 'heart', title: 'Tu ficha de salud todavía está vacía', text: 'Acá se van a juntar tus alergias, medicación, vacunas, enfermedades y cirugías previas. Por ahora, las instituciones que conectaste envían estudios, no estos datos.', action: '<a class="btn btn-secondary" href="#/estudios">' + ic('flask', 20) + 'Ver mis estudios</a>' }) };
     }
     const body = { resumen: saludResumen, antecedentes: saludAntecedentes, alergias: saludAlergias, medicacion: saludMedicacion, vacunas: saludVacunas }[tab]();
     const title = tab === 'resumen' ? 'Mi salud' : SALUD_TABS.find((t) => t[0] === tab)[1] + ' · Mi salud';
@@ -102,7 +102,7 @@
     const declared = healthData.some((x) => x.inst === 'yo');
     const rows = [
       ['alergias', 'alert', 'Alergias', P.db.allergies, (a) => a.name, 'Todavía no hay alergias registradas.', 'registrada', 'registradas'],
-      ['antecedentes', 'clipboard', 'Antecedentes', P.db.conditions, (c) => c.name, 'Todavía no hay antecedentes registrados.', 'registrado', 'registrados'],
+      ['antecedentes', 'clipboard', 'Enfermedades y cirugías previas', P.db.conditions, (c) => c.name, 'Todavía no hay enfermedades ni cirugías registradas.', 'registrada', 'registradas'],
       ['medicacion', 'pill', 'Medicación actual', P.activeMeds(), (m) => m.name + ' ' + m.dose, 'No hay medicación activa registrada.', 'activa', 'activas'],
       ['vacunas', 'syringe', 'Vacunas', P.db.vaccines, (v) => v.name, 'Todavía no hay vacunas registradas.', 'aplicada', 'aplicadas'],
     ];
@@ -134,9 +134,9 @@
   const noData = (icon, title, text) => P.empty({ icon, title, text });
 
   function saludAntecedentes() {
-    if (!P.db.conditions.length) return noData('clipboard', 'No hay antecedentes registrados', 'Cuando una institución registre una enfermedad, cirugía o antecedente familiar, lo vas a ver acá con su origen.');
+    if (!P.db.conditions.length) return noData('clipboard', 'No hay enfermedades ni cirugías registradas', 'Cuando una institución registre una enfermedad, una cirugía o una enfermedad de tu familia, la vas a ver acá con su origen.');
     return (
-      '<p class="panel-intro">Enfermedades, cirugías y antecedentes familiares registrados por tus instituciones o informados por vos.</p>' +
+      '<p class="panel-intro">Enfermedades, cirugías y enfermedades de tu familia registradas por tus instituciones o informados por vos.</p>' +
       '<ul class="info-list">' + P.db.conditions.map((c) => {
         const related = c.related.map((id) => P.study(id)).filter(Boolean);
         return (
@@ -377,6 +377,7 @@
         '<p class="muted mt-2">Fecha estimada: <b class="num">' + P.fmt(s.expected) + '</b></p></div></div></section>';
     } else if (s.file && s.file.storageBackend === 'google_drive') {
       main += '<section class="card"><h2 class="card-title">Original guardado en tu Google Drive</h2><p>' + (isDicomZip ? 'ZIP DICOM original. Este Portal no tiene visor DICOM.' : 'PDF original, sin interpretaciones ni conversiones.') + '</p><div class="btn-row mt-4"><button class="btn btn-primary" data-action="doc-view" data-id="doc-' + s.id + '">' + ic(isDicomZip ? 'external' : 'eye', 18) + (isDicomZip ? 'Abrir en Drive' : 'Ver PDF en el Portal') + '</button></div>' +
+        '<p class="file-meta">' + ic('file', 18) + '<span>' + P.fileMeta(s) + '</span></p>' +
         '<p class="disclaimer">' + ic('info', 18) + '<span>Si tenés dudas sobre los resultados, consultá con tu profesional de salud.</span></p></section>';
     } else if (s.file) {
       main += '<section class="card" aria-labelledby="h-orig">' + cardHead(isDicomZip ? 'Estudio de imágenes' : 'Documento original', null, 'h-orig') +
@@ -385,6 +386,7 @@
             '<p class="muted">Descargá el archivo original desde el botón del encabezado.</p>'
           : '<p>Trajimos el PDF original tal como lo emitió ' + inst.name + '. El Portal lo guarda sin leerlo ni interpretarlo.</p>' +
             '<div class="btn-row mt-4"><button type="button" class="btn btn-primary" data-action="doc-view" data-id="doc-' + s.id + '">' + ic('eye', 18) + 'Ver documento</button></div>' +
+            '<p class="file-meta">' + ic('file', 18) + '<span>' + P.fileMeta(s) + '</span></p>' +
             '<p class="disclaimer">' + ic('info', 18) + '<span>Si tenés dudas sobre los resultados, consultá con tu profesional de salud.</span></p>') + '</section>';
     } else if (s.results) {
       main += '<section class="card" aria-labelledby="h-res">' + cardHead('Resultados', null, 'h-res') +
@@ -423,7 +425,7 @@
           ? '<section class="card doc-card" aria-labelledby="h-doc">' + cardHead('Archivo original DICOM', null, 'h-doc') +
             '<p class="file-meta">' + ic('file', 18) + '<span>' + P.fileMeta(s) + '</span></p>' +
             '<p class="muted">El Portal conserva el ZIP original y no interpreta ni muestra sus imágenes.</p><p class="muted">' + (s.file && s.file.storageBackend === 'google_drive' ? 'Guardado en tu Google Drive, disponible para esta cuenta desde otros dispositivos.' : 'Guardado en este navegador y dispositivo. No se sincroniza con otros equipos. Si borrás los datos del navegador, este archivo se elimina.') + '</p></section>'
-          : '<section class="card doc-card" aria-labelledby="h-doc">' + cardHead('Documento original', null, 'h-doc') +
+          : s.file ? '' : '<section class="card doc-card" aria-labelledby="h-doc">' + cardHead('Documento original', null, 'h-doc') +
           '<p class="file-meta">' + ic('file', 18) + '<span>' + P.fileMeta(s) + '</span></p>' +
           '<div class="btn-row"><button type="button" class="btn btn-secondary" data-action="doc-view" data-id="' + doc.id + '">' + ic('eye', 18) + 'Ver documento</button>' +
           '<button type="button" class="btn btn-secondary" data-action="doc-download" data-id="' + doc.id + '">' + ic('download', 18) + 'Descargar</button></div></section>'
@@ -544,14 +546,14 @@
 
   function events() {
     const ev = [];
-    P.studyHistory().forEach((s) => ev.push({ date: s.date, kind: 'estudio', icon: P.TYPES[s.type].icon, title: P.studyName(s), sub: P.TYPES[s.type].label, inst: s.inst, href: '#/estudios/' + s.id, tag: s.hidden ? 'Oculto de biblioteca' : s.remoteStatus === 'remote_missing' ? 'No disponible en Drive' : s.status === 'pendiente' ? 'Resultado pendiente' : '' }));
+    P.studyHistory().forEach((s) => ev.push({ date: s.date, kind: 'estudio', icon: P.TYPES[s.type].icon, title: P.studyName(s), sub: '', inst: s.inst, href: '#/estudios/' + s.id, tag: s.hidden ? 'Oculto de biblioteca' : s.remoteStatus === 'remote_missing' ? 'No disponible en Drive' : s.status === 'pendiente' ? 'Resultado pendiente' : '' }));
     P.db.meds.forEach((m) => {
       ev.push({ date: m.start, kind: 'medicacion', icon: 'pill', title: 'Nueva medicación registrada', sub: m.name + ' ' + m.dose + ' · ' + m.how, inst: m.inst, href: '#/salud/medicacion' });
       if (m.end) ev.push({ date: m.end, kind: 'medicacion', icon: 'pill', title: 'Medicación finalizada', sub: m.name + ' ' + m.dose, inst: m.inst, href: '#/salud/medicacion' });
     });
     P.db.vaccines.forEach((v) => ev.push({ date: v.date, kind: 'vacuna', icon: 'syringe', title: 'Vacuna aplicada', sub: v.name + ' · ' + v.dose, inst: v.inst, href: '#/salud/vacunas' }));
     P.db.allergies.forEach((a) => ev.push({ date: a.date, kind: 'otros', icon: 'alert', title: 'Alergia registrada', sub: a.name, inst: a.inst, href: '#/salud/alergias' }));
-    P.db.conditions.filter((c) => c.inst !== 'yo').forEach((c) => ev.push({ date: c.date, kind: 'otros', icon: 'clipboard', title: 'Antecedente registrado', sub: c.name, inst: c.inst, href: '#/salud/antecedentes' }));
+    P.db.conditions.filter((c) => c.inst !== 'yo').forEach((c) => ev.push({ date: c.date, kind: 'otros', icon: 'clipboard', title: 'Enfermedad o cirugía registrada', sub: c.name, inst: c.inst, href: '#/salud/antecedentes' }));
     P.db.documents.filter((d) => d.kind !== 'otros').forEach((d) => ev.push({ date: d.date, kind: 'documento', icon: 'file', title: d.title, sub: P.DOC_KINDS[d.kind], inst: d.inst, docId: d.id }));
     const byDay = {};
     P.db.imports.forEach((im) => { const k = (im.date || '').slice(0, 10) + '|' + im.inst; (byDay[k] = byDay[k] || { date: (im.date || '').slice(0, 10), inst: im.inst, count: 0 }).count += im.count || 0; });
@@ -574,7 +576,7 @@
       '<section class="tl-month" aria-labelledby="m-' + g.key + '"><h2 class="tl-mh" id="m-' + g.key + '">' + g.label + ' <span>' + P.plural(g.items.length, 'evento', 'eventos') + '</span></h2><ol class="tl">' +
       g.items.map((e) => {
         const d = P.fmtDay(e.date);
-        const inner = '<span class="tl-title">' + P.esc(e.title) + '</span><span class="tl-sub">' + P.esc(e.sub) + '</span>' +
+        const inner = '<span class="tl-title">' + P.esc(e.title) + '</span>' + (e.sub ? '<span class="tl-sub">' + P.esc(e.sub) + '</span>' : '') +
           '<span class="tl-foot">' + P.instBadge(e.inst) + (e.tag ? P.badge(e.tag === 'Oculto de biblioteca' ? 'neutral' : 'warning', e.tag, e.tag === 'Oculto de biblioteca' ? 'eye-off' : 'alert') : '') + '</span>';
         const body = e.docId
           ? '<button type="button" class="tl-body" data-action="doc-view" data-id="' + e.docId + '">' + inner + '</button>'
@@ -591,7 +593,7 @@
     const has = (k) => ev.some((e) => e.kind === k);
     const health = ['estudio', 'medicacion', 'vacuna', 'documento', 'otros'].filter(has);
     // Solo mostramos filtros con contenido; con una sola categoría de salud, «Todo» alcanza.
-    const chips = [['todo', 'Tu salud']].concat(health.length > 1 ? [['estudio', 'Estudios'], ['medicacion', 'Medicación'], ['vacuna', 'Vacunas'], ['documento', 'Documentos'], ['otros', 'Alergias y antecedentes']].filter((c) => has(c[0])) : []).concat(has('actividad') ? [['actividad', 'Lo que trajiste']] : []);
+    const chips = [['todo', 'Tu salud']].concat(health.length > 1 ? [['estudio', 'Estudios'], ['medicacion', 'Medicación'], ['vacuna', 'Vacunas'], ['documento', 'Documentos'], ['otros', 'Alergias y enfermedades']].filter((c) => has(c[0])) : []).concat(has('actividad') ? [['actividad', 'Lo que trajiste']] : []);
     if (!chips.some((c) => c[0] === hist.kind)) hist.kind = 'todo';
     return {
       title: 'Historial',

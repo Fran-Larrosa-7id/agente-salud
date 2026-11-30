@@ -133,13 +133,13 @@
     (s.isNew ? P.badge('new', 'Nuevo') : '') + '</span>';
 
   P.studyRow = (s) => {
-    const t = P.TYPES[s.type];
     const extra = s.results ? P.plural(s.results.length, 'valor', 'valores') : s.images ? P.plural(s.images, 'imagen', 'imágenes') : s.status === 'pendiente' ? 'En proceso' : '';
     return (
       '<li><a class="study" href="#/estudios/' + s.id + '">' +
       P.typeTile(s.type) +
       '<span class="study-main">' + studyTitle(s) +
-      '<span class="study-meta">' + t.label + (extra ? ' · ' + extra : '') + '</span>' +
+      // El ícono ya dice el tipo; el subtítulo solo aparece si suma algo (valores, imágenes, en proceso).
+      (extra ? '<span class="study-meta">' + extra + '</span>' : '') +
       '<span class="study-meta-m">' + P.esc(P.inst(s.inst).name) + ' · <span class="num">' + P.fmt(s.date) + '</span></span></span>' +
       '<span class="study-inst">' + P.instBadge(s.inst) + '</span>' +
       '<span class="study-date num">' + P.fmt(s.date) + '</span>' +

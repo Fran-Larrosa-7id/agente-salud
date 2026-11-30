@@ -211,7 +211,6 @@
   function studiesResults() {
     const all = P.studies();
     if (!all.length) {
-      if (P.unavailableStudies().length) return '';
       return P.empty({
         icon: 'flask',
         title: 'Todavía no tenés estudios guardados',
@@ -259,19 +258,7 @@
       '<div class="arch-t"><a class="link" href="#/estudios/' + P.esc(s.id) + '">' + P.esc(P.studyName(s)) + '</a>' +
       '<p class="muted">' + P.esc(P.inst(s.inst).name) + ' · <span class="num">' + P.esc(s.date ? P.fmt(s.date) : 'Sin fecha') + '</span></p></div></div>';
     const visibility = (s, hidden, style) => '<button type="button" class="' + style + '" data-action="cloud-visibility" data-id="' + P.esc(s.file.catalogId) + '" data-hidden="' + hidden + '">' + (hidden ? 'Ocultar de mi biblioteca' : 'Volver a mostrar') + '</button>';
-    const unavailable = P.unavailableStudies();
-    const intro = unavailable.every(s => s.unavailableReason === 'trashed')
-      ? 'Estos archivos están en la papelera de Google Drive. Si los restaurás desde Drive, podés comprobar si volvieron a estar disponibles.'
-      : 'Algunos de tus estudios ya no están disponibles en Google Drive. Podés comprobar si volvieron a estar disponibles.';
-    const searchHelp = unavailable.some(canSearchInstitution) ? ' También podés volver a buscarlos en su institución cuando esté indicado.' : '';
-    const check = '<button type="button" class="btn btn-secondary btn-sm" data-action="cloud-sync" data-check-availability' + (P.cloudSyncBusy ? ' disabled' : '') + '>' + ic('retry', 18) + 'Comprobar disponibilidad</button><span class="sr-only" role="status" data-availability-progress></span>';
-    const unavailableRow = s => '<li>' + description(s) + '<div class="arch-status">' + P.badge('warning', availabilityLabel(s), 'alert') + '</div>' +
-      '<div class="arch-actions">' + institutionSearch(s) + '<details class="arch-options"><summary class="icon-btn" aria-label="Más opciones para ' + P.esc(P.studyName(s)) + '"><span aria-hidden="true">⋯</span></summary>' +
-      '<div class="arch-option-list" role="group" aria-label="Acciones del estudio">' + driveTrashLink(s) +
-      '<button type="button" class="link" data-action="availability-help" data-study="' + P.esc(s.id) + '">¿Por qué no está disponible?</button>' +
-      visibility(s, true, 'link') + '</div></details></div></li>';
-    return section('unavailable-studies', 'Estudios no disponibles', unavailable, intro + searchHelp, check, unavailableRow) +
-      section('hidden-studies', 'Estudios ocultos', P.hiddenStudies(), 'Podés volver a mostrar estos estudios desde acá.', '', s => '<li>' + description(s) + visibility(s, false, 'btn btn-secondary btn-sm') + '</li>');
+    return section('hidden-studies', 'Estudios ocultos', P.hiddenStudies(), 'Podés volver a mostrar estos estudios desde acá.', '', s => '<li>' + description(s) + visibility(s, false, 'btn btn-secondary btn-sm') + '</li>');
   }
   A['availability-help'] = button => {
     const study = P.study(button.dataset.study);
@@ -546,7 +533,7 @@
 
   function events() {
     const ev = [];
-    P.studyHistory().forEach((s) => ev.push({ date: s.date, kind: 'estudio', icon: P.TYPES[s.type].icon, title: P.studyName(s), sub: '', inst: s.inst, href: '#/estudios/' + s.id, tag: s.hidden ? 'Oculto de biblioteca' : s.remoteStatus === 'remote_missing' ? 'No disponible en Drive' : s.status === 'pendiente' ? 'Resultado pendiente' : '' }));
+    P.studyHistory().filter((s) => s.remoteStatus !== 'remote_missing').forEach((s) => ev.push({ date: s.date, kind: 'estudio', icon: P.TYPES[s.type].icon, title: P.studyName(s), sub: '', inst: s.inst, href: '#/estudios/' + s.id, tag: s.hidden ? 'Oculto de biblioteca' : s.status === 'pendiente' ? 'Resultado pendiente' : '' }));
     P.db.meds.forEach((m) => {
       ev.push({ date: m.start, kind: 'medicacion', icon: 'pill', title: 'Nueva medicación registrada', sub: m.name + ' ' + m.dose + ' · ' + m.how, inst: m.inst, href: '#/salud/medicacion' });
       if (m.end) ev.push({ date: m.end, kind: 'medicacion', icon: 'pill', title: 'Medicación finalizada', sub: m.name + ' ' + m.dose, inst: m.inst, href: '#/salud/medicacion' });

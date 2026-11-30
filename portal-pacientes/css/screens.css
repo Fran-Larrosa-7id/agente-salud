@@ -468,18 +468,8 @@
 .auth-band > .auth-top { position: absolute; top: 0; left: 0; right: 0; z-index: 2; }
 .auth-band .auth-logo { display: inline-flex; min-height: 0; padding: 6px 14px 6px 6px; background: rgba(255, 255, 255, 0.92); border-radius: 14px; }
 .auth-band .auth-logo .brand-sub { display: none; }
-/* Aviso de ejemplo: lo que la persona va a ver cuando traiga un estudio. */
-.auth-toast {
-  position: absolute; z-index: 2; top: 232px; right: max(16px, env(safe-area-inset-right)); display: flex; align-items: center; gap: 12px;
-  padding: 10px 16px 10px 10px; background: #fff; border-radius: 16px; box-shadow: 0 2px 4px rgba(16, 42, 67, 0.08), 0 24px 48px -16px rgba(16, 42, 67, 0.35);
-  animation: auth-toast-in 900ms var(--ease-drawer) 2100ms both;
-}
-.auth-toast b { display: block; font-size: 0.9375rem; color: var(--navy); line-height: 1.3; }
-.auth-toast b + span { display: block; font-size: 0.8125rem; color: var(--text-muted); }
-.auth-toast-ok { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--success); color: #fff; flex-shrink: 0; }
-@keyframes auth-toast-in { from { opacity: 0; transform: translateY(16px); } }
 @media (prefers-reduced-motion: reduce) {
-  .auth-photo img, .auth-toast { animation: none; }
+  .auth-photo img { animation: none; }
 }
 .auth-top { padding-top: max(16px, env(safe-area-inset-top)); }
 .auth-logo { display: flex; align-items: center; gap: 12px; min-height: 56px; color: var(--navy); }
@@ -666,7 +656,6 @@
   .auth-band > .auth-top { position: relative; }
   .auth-band .auth-logo { padding: 0; background: none; border-radius: 0; }
   .auth-band .auth-logo .brand-sub { display: inline; }
-  .auth-toast { top: auto; bottom: 14%; right: 6%; padding: 14px 18px 14px 14px; }
   .auth-band .auth-main { flex: 1; display: flex; align-items: center; }
   .auth-top { padding-top: 24px; }
   .auth-main { padding: 8px 0 48px; }

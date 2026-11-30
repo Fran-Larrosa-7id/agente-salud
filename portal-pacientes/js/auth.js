@@ -144,16 +144,15 @@
       .map(q => '<details class="faq-item"><summary><span>' + q[0] + '</span>' + ic('chevron-down', 20, 'faq-chev') + '</summary><p>' + q[1] + '</p></details>').join('') +
     '</div></section>';
 
-  /* Foto de la banda de acceso (decorativa). El aviso de ejemplo muestra qué hace el producto. */
+  /* Foto de la banda de acceso (decorativa). */
   const photo = '<div class="auth-photo" aria-hidden="true"><img src="css/img/acceso-ventana.jpg?v=1" alt="" width="2048" height="1365" decoding="async" fetchpriority="high"></div>';
-  const toast = '<div class="auth-toast" aria-hidden="true"><span class="auth-toast-ok">' + ic('check', 18) + '</span><span><b>Tu ecografía ya está acá</b><span>RDC Chacabuco · Ejemplo</span></span></div>';
   const quick = '<ol class="auth-quick">' + ['Entrás con tu cuenta de Google', 'Elegís tu laboratorio o centro de imágenes', 'Tus estudios quedan guardados y ordenados']
     .map((t, i) => '<li style="--i:' + i + '"><span class="auth-quick-n" aria-hidden="true">' + (i + 1) + '</span>' + t + '</li>').join('') + '</ol>';
 
   function layout(card, opts) {
     const o = opts || {};
     return (
-      '<div class="auth"><div class="auth-band">' + photo + (o.info ? toast : '') + brand +
+      '<div class="auth"><div class="auth-band">' + photo + brand +
       '<main class="auth-main" id="main" tabindex="-1"><div class="auth-wrap auth-hero-grid">' +
       hero + '<section class="auth-card' + (o.bare ? ' auth-card-bare' : '') + '" aria-labelledby="access-h">' + card + '</section>' + (o.info ? quick : '') +
       '</div></main></div>' +

@@ -547,6 +547,7 @@ label:has(> input[type="checkbox"]) > input, label:has(> input[type="radio"]) > 
 }
 .toast.is-in { opacity: 1; transform: none; }
 .toast .i { color: var(--teal-on-navy); }
+.toast .toast-action { color: inherit; text-decoration: underline; }
 .toast-info .i { color: #9cc3ff; }
 .toast-danger .i { color: #ffb4ab; }
 

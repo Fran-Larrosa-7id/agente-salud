@@ -205,6 +205,7 @@
   function studiesResults() {
     const all = P.studies();
     if (!all.length) {
+      if (P.unavailableStudies().length) return '';
       return P.empty({
         icon: 'flask',
         title: 'Todavía no tenés estudios guardados',
@@ -236,14 +237,52 @@
     ).join('');
   }
 
+  const availabilityLabel = s => s.unavailableReason === 'trashed' ? 'En la papelera de Drive' : 'No disponible en Drive';
+  const availabilityHelp = s => s.unavailableReason === 'trashed'
+    ? 'El archivo está en la papelera de Google Drive. Si lo restaurás desde Drive, podés comprobar su disponibilidad para volver a verlo en tu biblioteca.'
+    : 'El Portal no puede acceder al archivo original en Google Drive. Si vuelve a estar accesible, podés comprobar su disponibilidad para volver a verlo en tu biblioteca.';
+  const canSearchInstitution = s => P.inst(s.inst).compatible && P.inst(s.inst).live === s.provider;
+  const institutionSearch = s => canSearchInstitution(s) ? '<a class="btn btn-secondary btn-sm" href="#/traer?inst=' + P.esc(s.inst) + '&amp;buscar=estudio">Volver a buscar en la institución</a>' : '';
+  const driveTrashLink = s => s.unavailableReason === 'trashed' ? '<a class="link" href="https://drive.google.com/drive/trash" target="_blank" rel="noopener noreferrer">Abrir papelera de Google Drive</a>' : '';
+
   function archivedStudies() {
-    const section = (title, list, hidden) => !list.length ? '' : '<details class="disclosure study-archive"><summary><span class="disc-t">' + title + ' <span class="num disc-n">' + list.length + '</span></span>' + ic('chevron-down', 20, 'disc-chev') + '</summary>' +
-      '<p class="disc-text">' + (hidden ? 'Podés volver a mostrar estos estudios. No eliminamos sus archivos de Drive.' : 'Conservamos sus metadatos. Si restaurás el original desde la papelera de Drive, usá Actualizar para volver a verlo disponible.') + '</p><ul class="study-list">' + list.map(s =>
-        '<li><div class="arch-t"><a class="link" href="#/estudios/' + P.esc(s.id) + '">' + P.esc(s.name) + '</a><p class="muted">' + P.esc(P.inst(s.inst).name) + ', <span class="num">' + P.esc(P.fmt(s.date)) + '</span></p></div>' +
-        '<button class="btn btn-secondary" data-action="cloud-visibility" data-id="' + P.esc(s.file.catalogId) + '" data-hidden="' + !hidden + '">' + (hidden ? 'Volver a mostrar' : 'Ocultar de mi biblioteca') + '</button></li>'
-      ).join('') + '</ul></details>';
-    return section('Estudios no disponibles', P.unavailableStudies(), false) + section('Estudios ocultos', P.hiddenStudies(), true);
+    const section = (id, title, list, intro, tools, row) => !list.length ? '' :
+      '<details id="' + id + '" class="disclosure study-archive"><summary><span class="disc-t">' + title + ' <span class="num disc-n">' + list.length + '</span></span>' + ic('chevron-down', 20, 'disc-chev') + '</summary>' +
+      '<div class="arch-intro"><p>' + intro + '</p>' + tools + '</div><ul class="study-list">' + list.map(row).join('') + '</ul></details>';
+    const description = s => '<div class="arch-study">' + P.typeTile(s.type) +
+      '<div class="arch-t"><a class="link" href="#/estudios/' + P.esc(s.id) + '">' + P.esc(s.name) + '</a>' +
+      '<p class="muted">' + P.esc(P.inst(s.inst).name) + ' · <span class="num">' + P.esc(s.date ? P.fmt(s.date) : 'Sin fecha') + '</span></p></div></div>';
+    const visibility = (s, hidden, style) => '<button type="button" class="' + style + '" data-action="cloud-visibility" data-id="' + P.esc(s.file.catalogId) + '" data-hidden="' + hidden + '">' + (hidden ? 'Ocultar de mi biblioteca' : 'Volver a mostrar') + '</button>';
+    const unavailable = P.unavailableStudies();
+    const intro = unavailable.every(s => s.unavailableReason === 'trashed')
+      ? 'Estos archivos están en la papelera de Google Drive. Si los restaurás desde Drive, podés comprobar si volvieron a estar disponibles.'
+      : 'Algunos de tus estudios ya no están disponibles en Google Drive. Podés comprobar si volvieron a estar disponibles.';
+    const searchHelp = unavailable.some(canSearchInstitution) ? ' También podés volver a buscarlos en su institución cuando esté indicado.' : '';
+    const check = '<button type="button" class="btn btn-secondary btn-sm" data-action="cloud-sync" data-check-availability' + (P.cloudSyncBusy ? ' disabled' : '') + '>' + ic('retry', 18) + 'Comprobar disponibilidad</button><span class="sr-only" role="status" data-availability-progress></span>';
+    const unavailableRow = s => '<li>' + description(s) + '<div class="arch-status">' + P.badge('warning', availabilityLabel(s), 'alert') + '</div>' +
+      '<div class="arch-actions">' + institutionSearch(s) + '<details class="arch-options"><summary class="icon-btn" aria-label="Más opciones para ' + P.esc(s.name) + '"><span aria-hidden="true">⋯</span></summary>' +
+      '<div class="arch-option-list" role="group" aria-label="Acciones del estudio">' + driveTrashLink(s) +
+      '<button type="button" class="link" data-action="availability-help" data-study="' + P.esc(s.id) + '">¿Por qué no está disponible?</button>' +
+      visibility(s, true, 'link') + '</div></details></div></li>';
+    return section('unavailable-studies', 'Estudios no disponibles', unavailable, intro + searchHelp, check, unavailableRow) +
+      section('hidden-studies', 'Estudios ocultos', P.hiddenStudies(), 'Podés volver a mostrar estos estudios desde acá.', '', s => '<li>' + description(s) + visibility(s, false, 'btn btn-secondary btn-sm') + '</li>');
   }
+  A['availability-help'] = button => {
+    const study = P.study(button.dataset.study);
+    if (!study || study.remoteStatus !== 'remote_missing') return;
+    P.overlay({ kind: 'modal', size: 'sm', title: '¿Por qué no está disponible?', body: '<p class="ov-text">' + availabilityHelp(study) + '</p>' });
+  };
+  document.addEventListener('click', event => {
+    if (event.target.closest('.ov')) return;
+    document.querySelectorAll('.arch-options[open]').forEach(menu => { if (!menu.contains(event.target)) menu.open = false; });
+  });
+  document.addEventListener('keydown', event => {
+    const menu = event.target.closest('.arch-options[open]');
+    if (event.key !== 'Escape' || !menu || document.querySelector('.ov.is-open')) return;
+    event.preventDefault();
+    menu.open = false;
+    menu.querySelector('summary').focus();
+  });
   S.estudios = function () {
     const all = P.studies();
     const years = Array.from(new Set(all.map((s) => (s.date || '').slice(0, 4)).filter(Boolean))).sort().reverse();
@@ -315,7 +354,7 @@
         '</div><p class="muted">Ocultar se sincroniza con tu cuenta y no elimina el archivo de Drive.</p></div>'
       : '';
     if (s.remoteStatus === 'remote_missing') {
-      main += '<section class="card card-pending"><h2 class="card-title">Archivo no disponible en Drive</h2><p>El archivo se eliminó o dejó de estar disponible. Podés revisar la papelera de tu Google Drive. No lo restauramos automáticamente.</p></section>';
+      main += '<section class="card card-pending"><h2 class="card-title">' + availabilityLabel(s) + '</h2><p>' + availabilityHelp(s) + '</p><div class="btn-row mt-4">' + institutionSearch(s) + driveTrashLink(s) + '</div></section>';
     } else if (!available) {
       main += '<section class="card card-pending"><div class="pending-row">' + ic('clock', 24) + '<div><h2 class="card-title">El resultado todavía no está listo</h2>' +
         '<p>' + inst.name + ' está procesando este estudio. Cuando esté disponible lo vas a ver acá y en Documentos.</p>' +

@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { setTimeout as delay } from 'node:timers/promises';
 import { GoogleOAuth } from '../server/google-oauth.js';
-import { PortalDatabase, type StoredStudy } from './database.js';
+import { PortalDatabase, type StoredStudy, type StudyIdentity } from './database.js';
 import { CloudError } from './errors.js';
 import type { CloudStorageProvider, UploadInput } from './provider.js';
 import { driveFilenameCandidates, studyFilenameDate } from './drive-filename.js';
@@ -22,8 +22,10 @@ const SAFE_NETWORK_CODES = new Set(['UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_HEADERS_
 export class GoogleDriveStorage implements CloudStorageProvider {
   readonly kind = 'google_drive' as const;
   private readonly refreshes = new Map<string, Promise<string>>();
+  private readonly reconciliations = new Map<string, Promise<void>>();
+  private readonly metadataChecks = new Map<string, Promise<StoredStudy | null>>();
   private readonly epochs = new Map<string, number>();
-  private readonly uploads = new Map<string, Promise<StoredStudy>>();
+  private readonly uploads = new Map<string, { identity: string; promise: Promise<StoredStudy> }>();
   private readonly reservedNames = new Map<string, string>();
   private readonly context = new AsyncLocalStorage<{ jobId: string; stage: string; bytes: number; totalBytes: number; retryCount: number; sessionState: string; lastTransient?: boolean }>();
   constructor(readonly db: PortalDatabase, readonly oauth: GoogleOAuth, private readonly transport: typeof fetch = fetch,
@@ -234,9 +236,16 @@ export class GoogleDriveStorage implements CloudStorageProvider {
   }
   upload(input: UploadInput): Promise<StoredStudy> {
     const key = input.ownerUserId + ':' + input.file.sha256;
-    const pending = this.uploads.get(key); if (pending) return pending;
+    const source: StudyIdentity = { providerId: input.study.provider, sourceStudyKey: input.study.sourceKey, sha256: input.file.sha256,
+      date: input.study.studyDate || input.study.date || '', title: input.study.title || '' };
+    const identity = JSON.stringify([source.providerId, source.sourceStudyKey || [source.date, source.title]]);
+    const pending = this.uploads.get(key);
+    if (pending) {
+      if (pending.identity === identity) return pending.promise.then(study => { input.signal.throwIfAborted(); return study; });
+      return pending.promise.catch(() => {}).then(() => { input.signal.throwIfAborted(); return this.upload(input); });
+    }
     const promise = this.context.run({ jobId: input.jobId, stage: 'local_verify', bytes: 0, totalBytes: input.file.bytes, retryCount: 0, sessionState: 'none' }, async () => {
-      try { return await this.uploadOne(input); } catch (error) {
+      try { return await this.uploadOne(input, source); } catch (error) {
       this.report(error instanceof CloudError ? error.code : 'local_or_catalog_error', error instanceof CloudError ? !!this.context.getStore()?.lastTransient : false);
       if (error instanceof CloudError && !['FILE_MISSING', 'DRIVE_TOKEN_EXPIRED', 'DRIVE_NOT_CONNECTED', 'DRIVE_STORAGE_FULL'].includes(error.code)) this.db.driveStatus(input.ownerUserId, 'temporary_error');
       throw error;
@@ -245,27 +254,45 @@ export class GoogleDriveStorage implements CloudStorageProvider {
       this.uploads.delete(key);
       for (const [name, holder] of this.reservedNames) if (holder === key) this.reservedNames.delete(name);
     });
-    this.uploads.set(key, promise); return promise;
+    this.uploads.set(key, { identity, promise }); return promise;
   }
-  private async uploadOne(input: UploadInput): Promise<StoredStudy> {
+  private async preferAvailable(input: UploadInput, source: StudyIdentity): Promise<{ saved?: StoredStudy; expected: StoredStudy | null }> {
     const { ownerUserId: owner, file, signal } = input;
-    const existing = this.db.byHash(owner, file.sha256);
-    if (existing) {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      signal.throwIfAborted();
+      const exact = this.db.bySource(owner, source);
+      const existing = exact || this.db.byHash(owner, file.sha256);
+      if (!existing) return { expected: null };
       this.stage('remote_verify');
-      const verified = await this.getMetadata(owner, existing.id).catch(error => {
+      const verified = await this.getMetadata(owner, existing.id, signal).catch(error => {
         if (error instanceof CloudError && error.code === 'FILE_MISSING') return null;
         throw error; // An outage or expired authorization never creates a replacement.
       });
+      signal.throwIfAborted();
       if (verified) {
         if (verified.kind !== file.kind || verified.mimeType !== file.mimeType || verified.bytes !== file.bytes) throw new CloudError('ARTIFACT_INTEGRITY_FAILED', 409);
-        const ctx = this.context.getStore()!; ctx.bytes = file.bytes; ctx.sessionState = 'complete';
-        this.stage('catalog_commit');
-        const saved = this.db.commitStudy({ ...verified, providerId: input.study.provider, sourceStudyKey: input.study.sourceKey,
-          date: input.study.studyDate || input.study.date || '', title: input.study.title || '' });
-        this.db.driveStatus(owner, 'connected'); this.report('stored'); return saved;
+        const saved = this.db.commitUpload({ ...verified, ...source }, exact ? verified : null);
+        if (saved) return { saved: this.finishUpload(saved), expected: saved };
+        continue;
       }
-      this.db.resetMissingUpload(owner, file.sha256, existing.remoteFileId);
+      const latest = this.db.bySource(owner, source);
+      if (latest && (latest.status === 'stored' || latest.remoteFileId !== existing.remoteFileId)) continue;
+      return { expected: latest };
     }
+    throw new CloudError('DRIVE_UPLOAD_FAILED', 503, true);
+  }
+  private finishUpload(saved: StoredStudy): StoredStudy {
+    const ctx = this.context.getStore()!;
+    ctx.bytes = saved.bytes; ctx.sessionState = 'complete';
+    this.stage('catalog_commit'); this.db.driveStatus(saved.ownerUserId, 'connected'); this.report('stored');
+    return saved;
+  }
+  private async uploadOne(input: UploadInput, source: StudyIdentity): Promise<StoredStudy> {
+    const { ownerUserId: owner, file, signal } = input;
+    const initial = await this.preferAvailable(input, source);
+    if (initial.saved) return initial.saved;
+    const previous = initial.expected || this.db.byHash(owner, file.sha256);
+    if (previous) this.db.resetMissingUpload(owner, file.sha256, previous.remoteFileId);
     if ((await stat(file.path)).size !== file.bytes) throw new CloudError('ARTIFACT_INTEGRITY_FAILED', 409);
     const sha = createHash('sha256'), md = createHash('md5');
     for await (const chunk of createReadStream(file.path, { signal })) { sha.update(chunk); md.update(chunk); }
@@ -295,6 +322,8 @@ export class GoogleDriveStorage implements CloudStorageProvider {
           if (!session) {
             this.stage('filename_lookup');
             const name = await this.uploadName(input, folderId, record.remoteId);
+            const preferred = await this.preferAvailable(input, source);
+            if (preferred.saved) return preferred.saved;
             this.stage('session_create');
             this.context.getStore()!.sessionState = 'creating';
             const response = await this.request(owner, 'https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id', { method: 'POST', headers: {
@@ -307,6 +336,8 @@ export class GoogleDriveStorage implements CloudStorageProvider {
             if (!session) throw new CloudError('DRIVE_UPLOAD_FAILED');
             this.db.saveUpload(owner, file.sha256, record.remoteId, input.jobId, session);
           }
+          const preferred = await this.preferAvailable(input, source);
+          if (preferred.saved) return preferred.saved;
           let offset = 0, failures = 0;
           const ctx = this.context.getStore()!; ctx.sessionState = record.session ? 'resuming' : 'active';
           let probe = true;
@@ -346,27 +377,50 @@ export class GoogleDriveStorage implements CloudStorageProvider {
     signal.throwIfAborted();
     this.stage('remote_verify'); this.verifyRemote(remote, input, md5);
     if (remote.id !== record.remoteId || !remote.parents?.includes(folderId)) throw new CloudError('DRIVE_UPLOAD_FAILED');
-    this.stage('catalog_commit');
-    const saved = this.db.commitStudy({ ownerUserId: owner, providerId: input.study.provider, sourceStudyKey: input.study.sourceKey,
-      sha256: file.sha256, kind: file.kind, bytes: file.bytes, mimeType: file.mimeType, remoteFileId: remote.id, remoteFolderId: folderId,
-      storageBackend: 'google_drive', date: input.study.studyDate || input.study.date || '', title: input.study.title || '',
-      createdAt: existing?.createdAt || new Date().toISOString(), status: 'stored', md5Checksum: md5 });
-    this.db.driveStatus(owner, 'connected'); this.report('stored'); return saved;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const preferred = await this.preferAvailable(input, source);
+      if (preferred.saved) return preferred.saved;
+      signal.throwIfAborted();
+      const saved = this.db.commitUpload({ ...source, ownerUserId: owner, kind: file.kind, bytes: file.bytes, mimeType: file.mimeType,
+        remoteFileId: remote.id, remoteFolderId: folderId, storageBackend: 'google_drive',
+        createdAt: new Date().toISOString(), status: 'stored', md5Checksum: md5 }, preferred.expected);
+      if (saved) return this.finishUpload(saved);
+    }
+    throw new CloudError('DRIVE_UPLOAD_FAILED', 503, true);
   }
   list(owner: string): StoredStudy[] { return this.db.list(owner); }
-  async getMetadata(owner: string, id: string): Promise<StoredStudy> {
-    const stored = this.db.study(owner, id); if (!stored) throw new CloudError('FILE_MISSING', 404);
-    let remote: RemoteFile;
-    try { remote = await this.remote(owner, stored.remoteFileId); }
-    catch (error) { if (error instanceof CloudError && error.code === 'FILE_MISSING') this.db.markMissing(owner, id); throw error; }
-    if (!privateAppFile(remote, owner) || remote.id !== stored.remoteFileId || remote.appProperties?.pp_sha256 !== stored.sha256 || Number(remote.size) !== stored.bytes || remote.mimeType !== stored.mimeType ||
-      stored.md5Checksum && remote.md5Checksum && stored.md5Checksum !== remote.md5Checksum) {
-      this.db.markMissing(owner, id); throw new CloudError('FILE_MISSING', 404);
+  private availability(stored: StoredStudy, remote: RemoteFile | null): { folderId: string } | { reason: 'trashed' | 'inaccessible' } {
+    if (!remote || !privateAppFile({ ...remote, trashed: false }, stored.ownerUserId) || remote.id !== stored.remoteFileId ||
+      remote.appProperties?.pp_sha256 !== stored.sha256 || Number(remote.size) !== stored.bytes || remote.mimeType !== stored.mimeType ||
+      remote.md5Checksum && [stored.md5Checksum, remote.appProperties?.pp_md5].some(checksum => checksum && checksum !== remote.md5Checksum)) {
+      return { reason: 'inaccessible' };
     }
-    const folderId = remote.parents?.[0] || '';
-    if (folderId !== stored.remoteFolderId) this.db.updateRemoteFolder(owner, stored.remoteFileId, folderId);
-    if (stored.status === 'remote_missing') return this.db.commitStudy({ ...stored, remoteFolderId: folderId, status: 'stored' });
-    return { ...stored, remoteFolderId: folderId };
+    return remote.trashed ? { reason: 'trashed' } : { folderId: remote.parents?.[0] || '' };
+  }
+  private async checkMetadata(stored: StoredStudy, signal?: AbortSignal): Promise<StoredStudy | null> {
+    const remote = await this.maybeRemote(stored.ownerUserId, stored.remoteFileId, signal);
+    signal?.throwIfAborted();
+    return this.db.observeAvailability(stored, this.availability(stored, remote));
+  }
+  async getMetadata(owner: string, id: string, signal?: AbortSignal): Promise<StoredStudy> {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const stored = this.db.study(owner, id); if (!stored) throw new CloudError('FILE_MISSING', 404);
+      const key = JSON.stringify([owner, id, stored.availabilityRevision]);
+      // A cancellable upload must own its request and may need a fresher observation.
+      let check = signal ? undefined : this.metadataChecks.get(key);
+      if (!check) {
+        check = this.checkMetadata(stored, signal);
+        if (!signal) {
+          check = check.finally(() => this.metadataChecks.delete(key));
+          this.metadataChecks.set(key, check);
+        }
+      }
+      const observed = await check;
+      if (!observed) continue; // The catalog changed while Drive was answering.
+      if (observed.status === 'remote_missing') throw new CloudError('FILE_MISSING', 404);
+      return observed;
+    }
+    throw new CloudError('DRIVE_UPLOAD_FAILED', 503, true);
   }
   async open(owner: string, id: string): Promise<string> { const file = await this.getMetadata(owner, id); return 'https://drive.google.com/file/d/' + encodeURIComponent(file.remoteFileId) + '/view'; }
   async download(owner: string, id: string): Promise<{ study: StoredStudy; response: Response }> {
@@ -377,7 +431,7 @@ export class GoogleDriveStorage implements CloudStorageProvider {
   async trash(owner: string, id: string): Promise<void> {
     const file = await this.getMetadata(owner, id);
     await this.request(owner, API + '/' + encodeURIComponent(file.remoteFileId), { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ trashed: true }) });
-    this.db.markMissing(owner, id);
+    this.db.markTrashed(owner, file.remoteFileId);
   }
   /** Explicit maintenance preview. GETs only on Drive; the plan is local and account-bound. */
   async organizationDryRun(owner: string, provider?: string) {
@@ -451,7 +505,15 @@ export class GoogleDriveStorage implements CloudStorageProvider {
     return { planId, results };
   }
   /** Only files created by this app and account; never enumerates the rest of the patient's Drive. */
-  async reconcile(owner: string): Promise<void> {
+  reconcile(owner: string): Promise<void> {
+    const pending = this.reconciliations.get(owner);
+    if (pending) return pending;
+    const check = this.reconcileCatalog(owner).finally(() => this.reconciliations.delete(owner));
+    this.reconciliations.set(owner, check);
+    return check;
+  }
+  private async reconcileCatalog(owner: string): Promise<void> {
+    const before = this.db.list(owner);
     let pageToken = ''; const seen = new Set<string>(); const collected: RemoteFile[] = [];
     do {
       const query = `trashed=false and appProperties has { key='pp_app' and value='${APP}' } and appProperties has { key='pp_owner' and value='${owner}' }`;
@@ -460,31 +522,27 @@ export class GoogleDriveStorage implements CloudStorageProvider {
       if (data.nextPageToken && seen.has(data.nextPageToken)) throw new CloudError('DRIVE_UPLOAD_FAILED');
       pageToken = data.nextPageToken || ''; if (pageToken) seen.add(pageToken);
     } while (pageToken);
-    const remoteIds = new Set<string>();
+    const byId = new Map(collected.map(file => [file.id, file]));
+    const knownIds = new Set(before.map(study => study.remoteFileId));
+    // A list can lag an upload or a trash operation. Use it only to confirm an unchanged,
+    // already available row. Resolve missing files and contradictory observations individually.
+    for (const study of before) {
+      const result = this.availability(study, byId.get(study.remoteFileId) || null);
+      if (study.status === 'stored' && 'folderId' in result && this.db.observeAvailability(study, result)) continue;
+      try { await this.getMetadata(owner, study.id); }
+      catch (error) { if (!(error instanceof CloudError && error.code === 'FILE_MISSING')) throw error; }
+    }
     for (const file of collected) {
       const props = file.appProperties || {};
-      if (!privateAppFile(file, owner) || !/^[a-f0-9]{64}$/.test(props.pp_sha256 || '') || !['percamb', 'centrodm', 'rdcchacabuco'].includes(props.pp_provider) ||
+      if (knownIds.has(file.id) || !privateAppFile(file, owner) || !/^[a-f0-9]{64}$/.test(props.pp_sha256 || '') || !['percamb', 'centrodm', 'rdcchacabuco'].includes(props.pp_provider) ||
         !['PDF', 'DICOM_ZIP'].includes(props.pp_kind) || file.mimeType !== (props.pp_kind === 'PDF' ? 'application/pdf' : 'application/zip') || !(Number(file.size) > 0)) continue;
-      remoteIds.add(file.id);
-      const aliases = this.db.list(owner).filter(value => value.remoteFileId === file.id);
-      if (!aliases.length && this.db.wasReplaced(owner, file.id)) continue; // Restoring an older original must not undo a successful reimport.
-      if (props.pp_md5 && file.md5Checksum && props.pp_md5 !== file.md5Checksum) { for (const alias of aliases) this.db.markMissing(owner, alias.id); continue; }
-      if (aliases.length) {
-        for (const alias of aliases) this.db.commitStudy({ ...alias, remoteFolderId: file.parents?.[0] || '', status: 'stored' });
-        continue;
-      }
+      if (props.pp_md5 && file.md5Checksum && props.pp_md5 !== file.md5Checksum) continue;
       const previous = this.db.byHash(owner, props.pp_sha256);
-      this.db.commitStudy({ ...previous, ownerUserId: owner, sha256: props.pp_sha256, kind: props.pp_kind as StoredStudy['kind'], mimeType: file.mimeType, bytes: Number(file.size),
+      this.db.discoverStudy({ ownerUserId: owner, sha256: props.pp_sha256, kind: props.pp_kind as StoredStudy['kind'], mimeType: file.mimeType, bytes: Number(file.size),
         remoteFileId: file.id, remoteFolderId: file.parents?.[0] || '', storageBackend: 'google_drive', providerId: props.pp_provider,
         sourceStudyKey: /^[a-f0-9]{64}$/.test(props.pp_source || '') ? props.pp_source : previous?.sourceStudyKey,
         date: previous?.date || '', title: previous?.title || '', createdAt: previous?.createdAt || file.createdTime || new Date().toISOString(), status: 'stored',
         md5Checksum: /^[a-f0-9]{32}$/.test(props.pp_md5 || '') ? props.pp_md5 : previous?.md5Checksum });
-    }
-    // Only mark missing after every page succeeded. An outage must not erase the catalog.
-    for (const file of this.db.list(owner)) if (!remoteIds.has(file.remoteFileId)) {
-      // Search indexing may lag a completed upload: direct lookup distinguishes lag from deletion.
-      try { await this.getMetadata(owner, file.id); }
-      catch (error) { if (error instanceof CloudError && error.code === 'FILE_MISSING') this.db.markMissing(owner, file.id); else throw error; }
     }
     this.db.driveStatus(owner, 'connected');
   }

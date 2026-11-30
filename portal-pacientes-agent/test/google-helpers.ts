@@ -19,7 +19,7 @@ export class MockGoogle {
   readonly sessions = new Map<string, Upload>();
   readonly codes = new Map<string, Record<string, unknown>>();
   readonly calls: { method: string; url: string; chunkBytes: number }[] = [];
-  refreshCount = 0; invalidGrant = false; quota = false; failTransfers = false; loseResponseOnce = false; metadataMismatch = false;
+  refreshCount = 0; invalidGrant = false; quota = false; failTransfers = false; failList = false; loseResponseOnce = false; metadataMismatch = false;
   maxChunk = 0; uploadStarts = 0; private sequence = 0;
   claims(nonce: string, sub = 'account-A', extra: Record<string, unknown> = {}) {
     return { iss: 'https://accounts.google.com', aud: 'synthetic-client', sub, email: sub + '@example.test', email_verified: true,
@@ -105,6 +105,7 @@ export class MockGoogle {
       this.files.set(file.id, file);
       const { account: _account, ...metadata } = file; return this.json(metadata);
     }
+    if (this.failList) return this.json({}, 503);
     const query = url.searchParams.get('q') || '';
     const nameMatch = /(?:^| and )name='((?:\\.|[^'])*)'/.exec(query);
     const parentMatch = /'((?:\\.|[^'])*)' in parents/.exec(query);

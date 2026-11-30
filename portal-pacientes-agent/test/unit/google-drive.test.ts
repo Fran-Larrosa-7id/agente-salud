@@ -8,6 +8,7 @@ import { GoogleOAuth } from '../../src/server/google-oauth.js';
 import { GoogleDriveStorage } from '../../src/storage/google-drive.js';
 import { JobFileStore } from '../../src/jobs/file-store.js';
 import { makeDemoPdf } from '../../src/jobs/pdf.js';
+import { makeDemoArchive } from '../../src/jobs/demo-archive.js';
 import { JobManager } from '../../src/jobs/job-manager.js';
 import { fakeRunnerFactory } from '../../src/jobs/fake-runner.js';
 import { PROVIDERS } from '../../src/providers/index.js';
@@ -30,6 +31,22 @@ async function source(config: ReturnType<typeof googleTestConfig>, bytes = makeD
   const files = new JobFileStore(config.tmpDir, randomUUID()); const saved = await files.save(bytes, kind === 'PDF' ? 'application/pdf' : 'application/zip', kind);
   assert.ok(saved.ok); return { files, file: saved.file };
 }
+function pauseRequest(mock: MockGoogle, match: (url: URL, options?: RequestInit) => boolean, afterResponse = false) {
+  let arrive!: () => void, resume!: () => void;
+  const arrived = new Promise<void>(resolve => { arrive = resolve; });
+  const released = new Promise<void>(resolve => { resume = resolve; });
+  let armed = true;
+  const fetch: typeof globalThis.fetch = async (request, options) => {
+    if (!armed || !match(new URL(String(request)), options)) return mock.fetch(request, options);
+    armed = false;
+    const response = afterResponse ? await mock.fetch(request, options) : null;
+    arrive();
+    await released;
+    return response || mock.fetch(request, options);
+  };
+  return { fetch, arrived, resume };
+}
+const isChunk = (_url: URL, init?: RequestInit) => init?.method === 'PUT' && /^bytes \d/.test(new Headers(init.headers).get('content-range') || '');
 test('Drive: verified private PDF, per-patient deduplication, ownership and original download', async () => {
   const { config, mock, db, drive, a, b } = setup(); const { files, file } = await source(config);
   try {
@@ -204,6 +221,7 @@ test('Drive lifecycle: hidden preferences survive sync, restore, safe reimport a
     assert.equal(db.setHidden(a.id, saved.id, true)!.hidden, true);
     await drive.reconcile(a.id); assert.equal(db.study(a.id, saved.id)!.hidden, true);
     await drive.trash(a.id, saved.id);
+    assert.equal(db.study(a.id, saved.id)!.unavailableReason, 'trashed');
     mock.files.get(saved.remoteFileId)!.trashed = false;
     const delayedIndex = new GoogleDriveStorage(db, oauth, async (url, init) => {
       if (new URL(String(url)).pathname === '/drive/v3/files') return new Response(JSON.stringify({ files: [] }), { status: 200 });
@@ -211,6 +229,7 @@ test('Drive lifecycle: hidden preferences survive sync, restore, safe reimport a
     }, async () => {});
     await delayedIndex.reconcile(a.id);
     assert.equal(db.study(a.id, saved.id)!.status, 'stored');
+    assert.equal(db.study(a.id, saved.id)!.unavailableReason, undefined);
     assert.equal(db.study(a.id, saved.id)!.hidden, true);
     assert.equal((await drive.upload(input)).remoteFileId, saved.remoteFileId);
     assert.equal(mock.uploadStarts, 1);
@@ -222,9 +241,13 @@ test('Drive lifecycle: hidden preferences survive sync, restore, safe reimport a
     const newId = db.upload(a.id, file.sha256)!.remoteId;
     assert.notEqual(newId, saved.remoteFileId);
     mock.failTransfers = false;
-    const [replacement, duplicate] = await Promise.all([drive.upload(input), drive.upload(input)]);
+    const manualReimport = { ...input, study: { ...study, date: '2026-01-02', title: 'Nuevo título sintético' } };
+    const [replacement, duplicate] = await Promise.all([drive.upload(manualReimport), drive.upload(manualReimport)]);
     assert.equal(replacement.id, saved.id); assert.equal(replacement.remoteFileId, newId);
     assert.equal(duplicate.remoteFileId, newId); assert.equal(replacement.sha256, saved.sha256);
+    assert.equal(replacement.createdAt, saved.createdAt);
+    assert.equal(replacement.date, saved.date);
+    assert.equal(replacement.title, saved.title);
     assert.equal(replacement.hidden, true); assert.equal(mock.uploadStarts, 2);
     assert.equal(db.wasReplaced(a.id, saved.remoteFileId), true);
     assert.equal(db.wasReplaced(b.id, saved.remoteFileId), false);
@@ -234,8 +257,145 @@ test('Drive lifecycle: hidden preferences survive sync, restore, safe reimport a
     assert.equal(db.list(a.id).length, 1); assert.equal(db.list(b.id).length, 0);
     assert.equal(db.setHidden(a.id, saved.id, false)!.hidden, false);
     await assert.rejects(offline.reconcile(a.id)); assert.equal(db.study(a.id, saved.id)!.status, 'stored');
+    mock.files.delete(newId);
+    const firstCheck = drive.reconcile(a.id);
+    const otherCheck = drive.reconcile(b.id);
+    assert.equal(drive.reconcile(a.id), firstCheck);
+    assert.notEqual(otherCheck, firstCheck);
+    await Promise.all([firstCheck, otherCheck]);
+    assert.equal(db.study(a.id, saved.id)!.unavailableReason, 'inaccessible');
+    await assert.rejects(offline.reconcile(a.id));
+    assert.equal(db.study(a.id, saved.id)!.unavailableReason, 'inaccessible');
   } finally { await files.cleanup(); db.close(); }
 });
+for (const timing of ['before transfer', 'during transfer', 'after transfer'] as const) {
+  test('Drive reimport prefers the restored original ' + timing, { timeout: 8000 }, async () => {
+    const { config, mock, db, drive, a, b, oauth } = setup(); const { files, file } = await source(config);
+    const input = { ownerUserId: a.id, jobId: randomUUID(), file, study, signal: new AbortController().signal };
+    const pause = pauseRequest(mock, timing === 'before transfer' ? url => url.pathname.endsWith('/generateIds') : isChunk, timing === 'after transfer');
+    let active: Promise<unknown> = Promise.resolve();
+    try {
+      const original = await drive.upload(input);
+      await drive.trash(a.id, original.id);
+      const reimport = new GoogleDriveStorage(db, oauth, pause.fetch, async () => {});
+      const changed = { ...input, study: { ...study, date: '2026-02-03', title: 'Updated synthetic title' } };
+      const first = reimport.upload(changed);
+      active = first;
+      await Promise.race([pause.arrived, first.then(() => { throw new Error('Expected the upload to pause'); })]);
+      const second = reimport.upload({ ...changed, jobId: randomUUID() });
+      active = Promise.all([first, second]);
+      const attemptedId = db.upload(a.id, file.sha256)?.remoteId;
+      assert.equal(db.setHidden(b.id, original.id, true), null);
+      db.setHidden(a.id, original.id, true);
+      mock.files.get(original.remoteFileId)!.trashed = false;
+      if (timing === 'during transfer') await drive.reconcile(a.id);
+      pause.resume();
+      for (const saved of await Promise.all([first, second])) {
+        assert.equal(saved.id, original.id); assert.equal(saved.remoteFileId, original.remoteFileId);
+        assert.equal(saved.date, original.date); assert.equal(saved.title, original.title);
+        assert.equal(saved.createdAt, original.createdAt); assert.equal(saved.hidden, true);
+      }
+      assert.equal(mock.uploadStarts, timing === 'before transfer' ? 1 : 2);
+      if (attemptedId) {
+        assert.notEqual(attemptedId, original.remoteFileId);
+        assert.equal(mock.files.get(attemptedId)?.trashed, undefined);
+        assert.equal(mock.files.has(attemptedId), true);
+        assert.equal(db.wasReplaced(a.id, attemptedId), true);
+        assert.equal(db.wasReplaced(b.id, attemptedId), false);
+      }
+      await drive.reconcile(a.id);
+      assert.equal(db.list(a.id).length, 1);
+      assert.equal(db.study(a.id, original.id)!.remoteFileId, original.remoteFileId);
+    } finally { pause.resume(); await active.catch(() => {}); await files.cleanup(); db.close(); }
+  });
+}
+
+test('Drive cancellation keeps a completed replacement tracked without publishing it', { timeout: 8000 }, async () => {
+  const { config, mock, db, drive, a, oauth } = setup(); const { files, file } = await source(config);
+  const input = { ownerUserId: a.id, jobId: randomUUID(), file, study, signal: new AbortController().signal };
+  const pause = pauseRequest(mock, isChunk, true);
+  let active: Promise<unknown> = Promise.resolve();
+  try {
+    const original = await drive.upload(input);
+    await drive.trash(a.id, original.id);
+    const cancellation = new AbortController();
+    active = new GoogleDriveStorage(db, oauth, pause.fetch, async () => {}).upload({ ...input, signal: cancellation.signal });
+    await Promise.race([pause.arrived, active.then(() => { throw new Error('Expected the upload to pause'); })]);
+    const pendingId = db.upload(a.id, file.sha256)!.remoteId;
+    assert.equal(mock.files.has(pendingId), true);
+    cancellation.abort();
+    pause.resume();
+    await assert.rejects(active, { name: 'AbortError' });
+    await drive.reconcile(a.id);
+    assert.equal(db.list(a.id).length, 1);
+    assert.equal(db.study(a.id, original.id)!.status, 'remote_missing');
+    assert.equal(db.upload(a.id, file.sha256)!.status, 'uploading');
+    mock.files.get(original.remoteFileId)!.trashed = false;
+    assert.equal((await drive.upload(input)).remoteFileId, original.remoteFileId);
+    assert.equal(db.wasReplaced(a.id, pendingId), true);
+  } finally { pause.resume(); await active.catch(() => {}); await files.cleanup(); db.close(); }
+});
+
+test('Drive discards an old listing after trash and old file metadata after restoration', { timeout: 8000 }, async () => {
+  const { config, mock, db, drive, a, oauth, cipher } = setup(); const { files, file } = await source(config);
+  const list = pauseRequest(mock, url => url.pathname === '/drive/v3/files', true);
+  const single = pauseRequest(mock, url => url.pathname.startsWith('/drive/v3/files/'), true);
+  const secondDb = new PortalDatabase(config.databasePath, cipher);
+  const listing = new GoogleDriveStorage(secondDb, oauth, list.fetch, async () => {});
+  const metadata = new GoogleDriveStorage(secondDb, oauth, single.fetch, async () => {});
+  let active: Promise<unknown> = Promise.resolve();
+  try {
+    const saved = await drive.upload({ ownerUserId: a.id, jobId: randomUUID(), file, study, signal: new AbortController().signal });
+    const sync = listing.reconcile(a.id);
+    active = sync;
+    assert.equal(listing.reconcile(a.id), sync);
+    await Promise.race([list.arrived, sync.then(() => { throw new Error('Expected the list to pause'); })]);
+    await drive.trash(a.id, saved.id);
+    list.resume(); await sync;
+    assert.equal(db.study(a.id, saved.id)!.unavailableReason, 'trashed');
+    const stale = metadata.getMetadata(a.id, saved.id);
+    active = stale;
+    await Promise.race([single.arrived, stale.then(() => { throw new Error('Expected metadata to pause'); })]);
+    const concurrent = metadata.getMetadata(a.id, saved.id);
+    active = Promise.all([stale, concurrent]);
+    mock.files.get(saved.remoteFileId)!.trashed = false;
+    await drive.getMetadata(a.id, saved.id);
+    const before = mock.calls.length;
+    single.resume();
+    for (const observed of await Promise.all([stale, concurrent])) assert.equal(observed.status, 'stored');
+    assert.equal(mock.calls.length - before, 1);
+    assert.equal(db.study(a.id, saved.id)!.unavailableReason, undefined);
+  } finally { list.resume(); single.resume(); await active.catch(() => {}); secondDb.close(); await files.cleanup(); db.close(); }
+});
+
+for (const kind of ['PDF', 'DICOM_ZIP'] as const) {
+  test(`Drive keeps a regenerated ${kind} with different bytes separate`, async () => {
+    const { config, mock, db, drive, a } = setup();
+    const bytes = kind === 'PDF' ? makeDemoPdf(['Synthetic only']) : makeDemoArchive();
+    const updated = kind === 'PDF' ? Buffer.concat([bytes, Buffer.from('\n')]) : Buffer.from(bytes);
+    if (kind === 'DICOM_ZIP') {
+      updated.writeUInt16LE(0x0400, 10);
+      updated.writeUInt16LE(0x0400, updated.readUInt32LE(updated.length - 6) + 12);
+    }
+    const original = await source(config, bytes, kind), regenerated = await source(config, updated, kind);
+    const input = { ownerUserId: a.id, jobId: randomUUID(), study, signal: new AbortController().signal };
+    try {
+      const first = await drive.upload({ ...input, file: original.file });
+      db.setHidden(a.id, first.id, true);
+      await drive.trash(a.id, first.id);
+      const second = await drive.upload({ ...input, file: regenerated.file });
+      assert.notEqual(first.id, second.id); assert.notEqual(first.sha256, second.sha256);
+      assert.equal(db.study(a.id, first.id)!.status, 'remote_missing');
+      mock.files.get(first.remoteFileId)!.trashed = false;
+      await drive.reconcile(a.id);
+      assert.equal(db.list(a.id).length, 2);
+      assert.equal(db.study(a.id, first.id)!.status, 'stored');
+      assert.equal(db.study(a.id, first.id)!.hidden, true);
+      assert.equal(db.study(a.id, second.id)!.hidden, false);
+    } finally { await original.files.cleanup(); await regenerated.files.cleanup(); db.close(); }
+  });
+}
+
 test('AES-GCM rejects another patient context or wrong key and never stores a plaintext token', () => {
   const cipher = new TokenCipher(Buffer.alloc(32, 4)); const encrypted = cipher.seal({ refreshToken: 'never-plaintext' }, 'drive:A');
   assert.ok(!encrypted.includes('never-plaintext')); assert.throws(() => cipher.open(encrypted, 'drive:B'), /CREDENTIALS_UNREADABLE/);
@@ -299,8 +459,8 @@ test('Drive: expired upload sessions restart with the reserved ID, while 429/5xx
 test('Cloud jobs only complete after verified upload and catalog commit; retry does not duplicate PDF or ZIP', async () => {
   const { config, mock, db, drive, a } = setup();
   const manager = new JobManager({ config, providers: PROVIDERS, runnerFactory: fakeRunnerFactory({ stepMs: 1, loginDelayMs: 1 }), log: silentLogger, storage: drive });
-  const commit = db.commitStudy.bind(db); let rejectCommit = true;
-  db.commitStudy = record => { if (rejectCommit) throw new Error('synthetic catalog failure'); return commit(record); };
+  const commit = db.commitUpload.bind(db); let rejectCommit = true;
+  db.commitUpload = (record, expected) => { if (rejectCommit) throw new Error('synthetic catalog failure'); return commit(record, expected); };
   try {
     for (const provider of ['percamb', 'centrodm']) {
       const job = manager.create(provider, a.id); await waitFor(() => job.state === 'WAITING_SELECTION'); manager.select(job.id, [job.studies[0].id]);

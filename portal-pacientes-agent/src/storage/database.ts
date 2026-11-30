@@ -12,9 +12,13 @@ export interface StoredStudy {
   remoteFileId: string; remoteFolderId: string; storageBackend: 'google_drive';
   date: string; title: string; createdAt: string; status: 'stored' | 'remote_missing';
   md5Checksum?: string;
+  unavailableReason?: 'trashed' | 'inaccessible';
+  availabilityRevision?: string;
   hidden?: boolean;
 }
 export interface OAuthAttempt { purpose: 'login' | 'drive'; nonce: string; verifier: string; ownerId?: string; sessionHash?: string; jobId?: string }
+type StudyWrite = Omit<StoredStudy, 'id'> & { id?: string };
+export type StudyIdentity = Pick<StoredStudy, 'providerId' | 'sourceStudyKey' | 'date' | 'title' | 'sha256'>;
 export interface UploadRecord { remoteId: string; session?: string; status: string; folderId?: string }
 
 /** AES-GCM binds each ciphertext to its user and purpose, preventing row swapping. */
@@ -170,8 +174,9 @@ export class PortalDatabase {
   updateRemoteFolder(owner: string, remoteId: string, folderId: string): void {
     this.sql.exec('BEGIN IMMEDIATE');
     try {
-      for (const table of ['studies', 'study_originals']) this.sql.prepare(`UPDATE ${table}
-        SET record=json_set(record,'$.remoteFolderId',?) WHERE owner_id=? AND remote_id=?`).run(folderId, owner, remoteId);
+      this.sql.prepare("UPDATE studies SET record=json_set(record,'$.remoteFolderId',?,'$.availabilityRevision',?) WHERE owner_id=? AND remote_id=?")
+        .run(folderId, randomUUID(), owner, remoteId);
+      this.sql.prepare("UPDATE study_originals SET record=json_set(record,'$.remoteFolderId',?) WHERE owner_id=? AND remote_id=?").run(folderId, owner, remoteId);
       this.sql.exec('COMMIT');
     } catch (error) { this.sql.exec('ROLLBACK'); throw error; }
   }
@@ -190,7 +195,8 @@ export class PortalDatabase {
   }
   saveUpload(userId: string, key: string, remoteId: string, jobId: string, session?: string): void {
     this.sql.prepare(`INSERT INTO file_uploads VALUES(?,?,?,?,'uploading',?) ON CONFLICT(owner_id,idempotency_key)
-      DO UPDATE SET session_cipher=excluded.session_cipher,status='uploading'`).run(userId, key, remoteId, session ? this.cipher.seal(session, 'upload:' + userId + ':' + key) : null, jobId);
+      DO UPDATE SET session_cipher=excluded.session_cipher WHERE file_uploads.remote_id=excluded.remote_id AND file_uploads.status='uploading'`)
+      .run(userId, key, remoteId, session ? this.cipher.seal(session, 'upload:' + userId + ':' + key) : null, jobId);
   }
   byHash(userId: string, sha256: string): StoredStudy | null {
     const row = this.sql.prepare('SELECT record FROM studies WHERE owner_id=? AND sha256=? ORDER BY json_extract(record,\'$.status\')=\'stored\' DESC,rowid DESC').get(userId, sha256);
@@ -218,24 +224,61 @@ export class PortalDatabase {
   wasReplaced(userId: string, remoteId: string): boolean {
     return !!this.sql.prepare('SELECT 1 FROM study_originals WHERE owner_id=? AND remote_id=?').get(userId, remoteId);
   }
-  commitStudy(record: Omit<StoredStudy, 'id'> & { id?: string }): StoredStudy {
-    const sourceIdentity = createHash('sha256').update(JSON.stringify([record.providerId, record.sourceStudyKey || [record.date, record.title]])).digest('hex');
-    const row = this.sql.prepare('SELECT id FROM studies WHERE owner_id=? AND source_identity=? AND sha256=?').get(record.ownerUserId, sourceIdentity, record.sha256);
-    const saved: StoredStudy = { ...record, id: row ? String(row.id) : randomUUID() };
+  private sourceIdentity(record: StudyIdentity): string {
+    return createHash('sha256').update(JSON.stringify([record.providerId, record.sourceStudyKey || [record.date, record.title]])).digest('hex');
+  }
+  bySource(userId: string, identity: StudyIdentity): StoredStudy | null {
+    const row = this.sql.prepare('SELECT record FROM studies WHERE owner_id=? AND source_identity=? AND sha256=?')
+      .get(userId, this.sourceIdentity(identity), identity.sha256);
+    return row ? JSON.parse(String(row.record)) as StoredStudy : null;
+  }
+  commitStudy(record: StudyWrite): StoredStudy { return this.writeStudy(record)!; }
+  commitUpload(record: StudyWrite, expected: StoredStudy | null): StoredStudy | null {
+    return this.writeStudy(record, { expected });
+  }
+  discoverStudy(record: StudyWrite): void { this.writeStudy(record, { discovery: true }); }
+  private writeStudy(record: StudyWrite, options?: { expected: StoredStudy | null } | { discovery: true }): StoredStudy | null {
     this.sql.exec('BEGIN IMMEDIATE');
     try {
-      const previous = row ? this.study(saved.ownerUserId, saved.id) : null;
+      const owner = record.ownerUserId;
+      const previous = this.bySource(owner, record);
+      const upload = options && this.sql.prepare('SELECT remote_id,status FROM file_uploads WHERE owner_id=? AND idempotency_key=?').get(owner, record.sha256);
+      if (options && ('discovery' in options
+        ? previous || this.wasReplaced(owner, record.remoteFileId) || upload?.status === 'uploading' && upload.remote_id === record.remoteFileId
+        : previous?.id !== options.expected?.id || previous?.availabilityRevision !== options.expected?.availabilityRevision)) {
+        this.sql.exec('COMMIT'); return null;
+      }
+      const saved: StoredStudy = { ...record, id: previous?.id || randomUUID(), availabilityRevision: randomUUID() };
+      if (previous && saved.status === 'stored') {
+        saved.date = previous.date || saved.date;
+        saved.title = previous.title || saved.title;
+        saved.createdAt = previous.createdAt;
+      }
       if (previous && previous.remoteFileId !== saved.remoteFileId) this.sql.prepare('INSERT OR IGNORE INTO study_originals VALUES(?,?,?,?)')
         .run(saved.ownerUserId, saved.id, previous.remoteFileId, JSON.stringify(previous));
       this.sql.prepare(`INSERT INTO studies VALUES(?,?,?,?,?,?) ON CONFLICT(owner_id,source_identity,sha256)
-        DO UPDATE SET remote_id=excluded.remote_id,record=excluded.record`).run(saved.id, saved.ownerUserId, saved.sha256, saved.remoteFileId, sourceIdentity, JSON.stringify(saved));
-      this.sql.prepare("UPDATE file_uploads SET status='stored',session_cipher=NULL WHERE owner_id=? AND idempotency_key=?").run(saved.ownerUserId, saved.sha256);
+        DO UPDATE SET remote_id=excluded.remote_id,record=excluded.record`).run(saved.id, saved.ownerUserId, saved.sha256, saved.remoteFileId, this.sourceIdentity(record), JSON.stringify(saved));
+      // Track the unused reservation even if Drive never finished creating the file.
+      if (options && 'expected' in options && upload?.status === 'uploading' && upload.remote_id !== saved.remoteFileId) {
+        this.sql.prepare('INSERT OR IGNORE INTO study_originals VALUES(?,?,?,?)').run(owner, saved.id, String(upload.remote_id),
+          JSON.stringify({ remoteFileId: upload.remote_id, reason: 'unused_reimport' }));
+      }
+      if (options && 'expected' in options) this.sql.prepare("UPDATE file_uploads SET remote_id=?,status='stored',session_cipher=NULL WHERE owner_id=? AND idempotency_key=?")
+        .run(saved.remoteFileId, owner, saved.sha256);
       this.sql.exec('COMMIT'); return this.withPreference(saved.ownerUserId, saved);
     } catch (error) { this.sql.exec('ROLLBACK'); throw error; }
   }
-  markMissing(userId: string, id: string): void {
-    const value = this.study(userId, id); if (!value) return;
-    value.status = 'remote_missing';
-    this.sql.prepare('UPDATE studies SET record=? WHERE owner_id=? AND id=?').run(JSON.stringify(value), userId, id);
+  observeAvailability(expected: StoredStudy, result: { folderId: string } | { reason: 'trashed' | 'inaccessible' }): StoredStudy | null {
+    const patch = 'folderId' in result
+      ? { status: 'stored', remoteFolderId: result.folderId, unavailableReason: null }
+      : { status: 'remote_missing', unavailableReason: result.reason };
+    const row = this.sql.prepare(`UPDATE studies SET record=json_patch(record,?) WHERE owner_id=? AND id=? AND remote_id=?
+      AND json_extract(record,'$.availabilityRevision') IS ? RETURNING record`).get(JSON.stringify({ ...patch, availabilityRevision: randomUUID() }),
+      expected.ownerUserId, expected.id, expected.remoteFileId, expected.availabilityRevision ?? null);
+    return row ? this.withPreference(expected.ownerUserId, JSON.parse(String(row.record)) as StoredStudy) : null;
+  }
+  markTrashed(owner: string, remoteId: string): void {
+    this.sql.prepare("UPDATE studies SET record=json_patch(record,?) WHERE owner_id=? AND remote_id=?")
+      .run(JSON.stringify({ status: 'remote_missing', unavailableReason: 'trashed', availabilityRevision: randomUUID() }), owner, remoteId);
   }
 }

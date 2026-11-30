@@ -14,10 +14,22 @@
     AGENT_OFFLINE: 'No pudimos conectar con el Portal. Revisá la conexión y reintentá.',
   };
   P.cloudMessage = code => P.cloudMessages[code] || 'No pudimos completar la operación. Volvé a intentar.';
-  P.syncCloudCatalog = async function (reconcile) {
-    if (P.authMode !== 'google' || !P.googleUser) return [];
+  let pendingReconciliation;
+  let availabilityNotice;
+  P.syncCloudCatalog = function (reconcile) {
+    if (P.authMode !== 'google' || !P.googleUser) return Promise.resolve([]);
+    if (!reconcile) return loadCloudCatalog(false, P.identityGeneration);
     const generation = P.identityGeneration;
+    if (pendingReconciliation?.generation === generation) return pendingReconciliation.promise;
     P.cloudSyncBusy = true;
+    const promise = loadCloudCatalog(true, generation).finally(() => {
+      if (pendingReconciliation?.promise === promise) pendingReconciliation = null;
+      if (generation === P.identityGeneration) P.cloudSyncBusy = false;
+    });
+    pendingReconciliation = { generation, promise };
+    return promise;
+  };
+  async function loadCloudCatalog(reconcile, generation) {
     try {
       const result = await P.agent.catalog(!!reconcile && P.driveStatus !== 'disconnected');
       if (generation !== P.identityGeneration) return [];
@@ -25,10 +37,10 @@
       P.cloudSyncError = result.syncError || null;
       const studies = result.studies.map(record => {
         const institution = P.INSTITUTIONS.find(item => item.live === record.providerId);
-        return { id: 'drive-' + record.id, name: record.title || (record.providerId === 'percamb' ? 'Resultados de laboratorio' : 'Estudio de imágenes'),
-          type: record.providerId === 'percamb' ? 'laboratorio' : 'imagenes', date: record.date || '', studyDate: record.date || '', reportDate: null,
+        return { id: 'drive-' + record.id, name: record.title || (record.providerId === 'percamb' ? 'Resultados de laboratorio' : institution ? 'Estudio de imágenes' : 'Estudio'),
+          type: record.providerId === 'percamb' ? 'laboratorio' : institution ? 'imagenes' : 'otros', date: record.date || '', studyDate: record.date || '', reportDate: null,
           inst: institution ? institution.id : 'yo', provider: record.providerId, sourceKey: record.sourceStudyKey,
-          status: record.status === 'stored' ? 'disponible' : 'no_disponible', remoteStatus: record.status, hidden: !!record.hidden,
+          status: record.status === 'stored' ? 'disponible' : 'no_disponible', remoteStatus: record.status, unavailableReason: record.unavailableReason, hidden: !!record.hidden,
           pages: 0, images: 0, results: null, size: P.fmtBytes(record.bytes), importedAt: record.createdAt, importedBy: 'agent',
           origin: 'google_drive', requestedBy: 'Sin dato', protocol: '', artifactKind: record.kind,
           file: { storageBackend: 'google_drive', catalogId: record.id, key: 'drive:' + record.id, bytes: record.bytes, kind: record.kind, mimeType: record.mimeType, sha256: record.sha256 } };
@@ -38,8 +50,8 @@
     } catch (error) {
       if (generation === P.identityGeneration) P.cloudSyncError = error.code || 'AGENT_OFFLINE';
       return [];
-    } finally { if (generation === P.identityGeneration) P.cloudSyncBusy = false; }
-  };
+    }
+  }
   const labels = { disconnected: 'Desconectado', connected: 'Conectado', reconnect_required: 'Necesita reconexión', storage_full: 'Sin espacio', temporary_error: 'Error temporal' };
   const tones = { connected: 'success', reconnect_required: 'warning', storage_full: 'warning', temporary_error: 'warning', disconnected: 'neutral' };
   P.renderDrivePanel = function () {
@@ -65,8 +77,33 @@
       '<span class="sync-a"><button type="button" class="link" data-action="cloud-sync">' + P.icon('retry', 16) + 'Actualizar</button><a class="link" href="#/perfil">Administrar Drive</a></span></div>';
   };
   P.actions['cloud-sync'] = async button => {
-    const done = P.busy(button, 'Sincronizando…');
-    await P.syncCloudCatalog(true); done(); P.rerender();
+    if (P.cloudSyncBusy) return;
+    const checking = button.hasAttribute('data-check-availability');
+    if (checking) availabilityNotice?.remove();
+    const generation = P.identityGeneration;
+    const before = checking ? new Set(P.unavailableStudies().map(study => study.id)) : null;
+    const wasFocused = document.activeElement === button;
+    const progress = checking && button.parentElement?.querySelector('[data-availability-progress]');
+    if (progress) progress.textContent = 'Comprobando la disponibilidad de tus estudios…';
+    const done = P.busy(button, checking ? 'Comprobando…' : 'Sincronizando…');
+    const controls = [...document.querySelectorAll('button[data-action="cloud-sync"]')].filter(control => !control.disabled);
+    controls.forEach(control => { control.disabled = true; });
+    const studies = await P.syncCloudCatalog(true);
+    done(); controls.forEach(control => { control.disabled = false; });
+    if (generation !== P.identityGeneration) return;
+    const restoreFocus = checking && wasFocused && [document.body, button].includes(document.activeElement) && button.isConnected;
+    P.rerender();
+    if (restoreFocus) (document.querySelector('[data-check-availability]') || document.querySelector('#view h1'))?.focus({ preventScroll: true });
+    if (!checking) return;
+    const restored = studies.filter(study => before.has(study.id) && !study.hidden && study.remoteStatus === 'stored').length;
+    const message = restored === 1 ? 'Un estudio volvió a estar disponible.' : restored + ' estudios volvieron a estar disponibles.';
+    const disconnected = ['disconnected', 'reconnect_required'].includes(P.driveStatus);
+    if (P.cloudSyncError || disconnected) {
+      const error = disconnected ? 'Revisá la conexión de tu Google Drive en Mi perfil.' : 'No pudimos comprobar todos tus archivos. Intentá nuevamente en unos minutos.';
+      availabilityNotice = P.toast((restored ? message + ' ' : '') + error, { tone: 'danger', icon: 'alert', duration: 6500 });
+    } else {
+      availabilityNotice = P.toast(restored ? message : 'Por ahora, estos estudios siguen sin estar disponibles.', { icon: restored ? 'check' : 'info', duration: 5500 });
+    }
   };
   P.actions['drive-disconnect'] = async () => {
     if (!await P.confirm({ title: '¿Desconectar Google Drive?', text: 'Se cancelarán tus importaciones en curso. Los archivos ya guardados permanecerán en TU Drive.', confirmLabel: 'Desconectar Drive' })) return;
@@ -107,12 +144,25 @@
   };
   P.actions['cloud-visibility'] = async button => {
     const hidden = button.dataset.hidden === 'true';
-    if (hidden && !await P.confirm({ title: '¿Ocultar de mi biblioteca?', text: 'Conservamos el historial y los metadatos. El archivo de Google Drive no se elimina. Podés volver a mostrarlo desde Estudios ocultos.', confirmLabel: 'Ocultar de mi biblioteca' })) return;
     const generation = P.identityGeneration;
+    if (button.dataset.generation && Number(button.dataset.generation) !== generation) return;
+    const id = button.dataset.id;
+    if (hidden && !await P.confirm({ title: '¿Ocultar de mi biblioteca?', text: 'El estudio seguirá en tu historial. Ocultarlo no elimina archivos de Google Drive ni de la institución. Podés volver a mostrarlo desde Estudios ocultos.', confirmLabel: 'Ocultar de mi biblioteca' })) return;
+    if (generation !== P.identityGeneration) return;
     try {
-      await P.agent.call('POST', '/api/studies/' + encodeURIComponent(button.dataset.id) + '/visibility', { hidden, confirm: hidden });
+      await P.agent.call('POST', '/api/studies/' + encodeURIComponent(id) + '/visibility', { hidden, confirm: hidden });
       if (generation !== P.identityGeneration) return;
-      await P.syncCloudCatalog(false); P.rerender();
+      await P.syncCloudCatalog(false);
+      if (generation !== P.identityGeneration) return;
+      P.rerender();
+      if (hidden && button.closest('.arch-actions')) {
+        P.toast('Ocultamos el estudio. <button type="button" class="link toast-action" data-action="cloud-visibility" data-hidden="false" data-id="' + P.esc(id) + '" data-generation="' + generation + '">Deshacer</button>', { duration: 12000 });
+        (document.querySelector('#unavailable-studies > summary') || document.querySelector('#hidden-studies > summary'))?.focus({ preventScroll: true });
+      } else if (!hidden && button.closest('.toast')) {
+        button.closest('.toast').remove();
+        P.toast('Volvimos a mostrar el estudio en tu biblioteca.');
+        (document.querySelector('#unavailable-studies > summary') || document.querySelector('#view h1'))?.focus({ preventScroll: true });
+      }
     } catch (error) { if (generation === P.identityGeneration) P.toast(P.cloudMessage(error.code), { tone: 'danger' }); }
   };
 })();

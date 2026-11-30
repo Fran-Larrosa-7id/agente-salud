@@ -19,6 +19,7 @@
     Object.assign(F, { step: 'select', inst: null, found: [], selected: new Set(), q: '', more: false, saved: [], existing: [], live: null, recovering: false });
     const pre = query && query.get('inst');
     if (pre && P.inst(pre).compatible) { F.inst = pre; F.step = 'explain'; }
+    F.searchForUnavailable = query?.get('buscar') === 'estudio' ? F.inst : null;
     const resumeJob = query && query.get('job');
     if (resumeJob && /^[0-9a-f-]{36}$/.test(resumeJob)) {
       F.inst = F.inst || 'pc'; F.step = 'wait'; F.recovering = true;
@@ -524,7 +525,9 @@
       '<div class="flow-inst">' + P.mono(i.id, 'lg') + '<span class="fi-t"><b>' + i.name + '</b><span>' + P.instSub(i) + '</span></span>' +
       '<button type="button" class="link" data-action="flow-back">Cambiar</button></div>' +
       '<h1 class="flow-title">Conectá con ' + i.name + '</h1>' +
-      '<p class="flow-sub">Ingresá los datos que usás en esta institución para buscar tus estudios.</p>' +
+      '<p class="flow-sub">' + (F.searchForUnavailable === i.id
+        ? 'Ingresá con tu cuenta de esta institución. Después vas a poder elegir el estudio que querés volver a traer.'
+        : 'Ingresá los datos que usás en esta institución para buscar tus estudios.') + '</p>' +
       '<form id="lab-login-form" method="post" autocomplete="off">' +
       '<div class="field"><label for="lab-username">' + P.esc(usernameLabel) + '</label><input class="input input-lg" id="lab-username" maxlength="256" autocapitalize="none" spellcheck="false" required></div>' +
       '<div class="field"><label for="lab-password">' + (termsUrl ? 'Contraseña o número de acceso' : 'Contraseña') + '</label><input class="input input-lg" id="lab-password" type="password" maxlength="512" required></div>' +
@@ -646,7 +649,7 @@
       jobId, scope: P.accountId, remoteLogin: !!remoteLogin, state: 'CREATED', studies: [], selectedIds: [], phase: {}, failures: [], importFailures: [], saved: [], existing: [], progress: {}, storageError: null,
       human: null, error: null, at: 1, completed: false, closed: false, found: null, stop: null, storing: new Set(), sizes: {}, remoteWindow,
     });
-    history.replaceState(null, '', '#/traer?inst=' + encodeURIComponent(F.inst) + '&job=' + encodeURIComponent(jobId));
+    history.replaceState(null, '', '#/traer?inst=' + encodeURIComponent(F.inst) + '&job=' + encodeURIComponent(jobId) + (F.searchForUnavailable === F.inst ? '&buscar=estudio' : ''));
     L.stop = P.agent.events(jobId, (type, data) => onLiveEvent(L, type, data), () => {
       if (L.closed || L !== F.live) return;
       liveFail(L, 'AGENT_LOST');
@@ -979,7 +982,8 @@
     const available = list.filter((s) => !s.alreadyImported);
     return (
       '<div class="res-head">' + P.mono(i.id, 'lg') + '<div><h1 class="flow-title">Encontramos ' + P.plural(n, 'estudio', 'estudios') + '</h1>' +
-      '<p class="flow-sub">en ' + i.name + '. Elegí cuáles querés traer a tu portal.</p></div></div>' +
+      '<p class="flow-sub">en ' + i.name + '. ' + (F.searchForUnavailable === F.inst
+        ? 'Revisá los datos y elegí el estudio que querés volver a traer.' : 'Elegí cuáles querés traer a tu portal.') + '</p></div></div>' +
       '<div class="res-card">' +
       '<label class="res-all"><input type="checkbox" id="res-all" data-change="res-all"' + (available.length ? '' : ' disabled') + '>' +
       '<span class="cbox" aria-hidden="true">' + ic('check', 16) + '<span class="cbox-dash"></span></span><span>Seleccionar estudios nuevos <span class="muted num">(' + available.length + ')</span></span></label>' +

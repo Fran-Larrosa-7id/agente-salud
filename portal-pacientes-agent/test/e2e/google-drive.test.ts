@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { once } from 'node:events';
+import path from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { chromium, type BrowserContext, type Route } from 'playwright';
 import { JobManager } from '../../src/jobs/job-manager.js';
@@ -26,7 +27,7 @@ test('Google + Drive UI: separate consent, server upload, second browser, A/B/A 
   try {
     browser = await chromium.launch({ headless: true, channel: testBrowserChannel });
     async function patient(account: { sub: string }, width: number) {
-      const context: BrowserContext = await browser!.newContext({ viewport: { width, height: 900 } });
+      const context: BrowserContext = await browser!.newContext({ viewport: { width, height: 900 }, hasTouch: true });
       await context.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
       // Emulate Google's consent response without making the browser visit any external account.
       const authorize = async (route: Route) => {
@@ -98,29 +99,111 @@ test('Google + Drive UI: separate consent, server upload, second browser, A/B/A 
     const remote = [...mock.files.values()].find(file => file.mimeType === 'application/pdf')!;
     remote.trashed = true;
     await page.goto(base + '/#/estudios'); await page.evaluate(() => (window as any).P.actions['cloud-sync'](document.createElement('button')));
-    await page.getByText('Estudios no disponibles (1)', { exact: true }).click();
+    const archive = page.locator('#unavailable-studies');
+    const summary = archive.locator(':scope > summary');
+    const check = archive.getByRole('button', { name: 'Comprobar disponibilidad' });
+    const options = archive.locator('.arch-options summary');
+    const search = archive.getByRole('link', { name: 'Volver a buscar en la institución' });
+    assert.equal(await archive.getAttribute('open'), null);
+    assert.equal(await check.isVisible(), false);
+    assert.equal((await summary.innerText()).replace(/\s+/g, ' '), 'Estudios no disponibles 1');
+    await summary.focus(); await page.keyboard.press('Enter'); await check.waitFor();
     assert.equal(await page.evaluate(() => (window as any).P.studies().length), 0);
+    await archive.getByText('En la papelera de Drive', { exact: true }).waitFor();
+    await options.focus(); await page.keyboard.press('Space');
+    const trashLink = archive.getByRole('link', { name: 'Abrir papelera de Google Drive' });
+    assert.equal(await trashLink.getAttribute('href'), 'https://drive.google.com/drive/trash');
+    await page.keyboard.press('Tab'); assert.equal(await trashLink.evaluate(el => el === document.activeElement), true);
+    await page.keyboard.press('Escape'); assert.equal(await trashLink.isVisible(), false);
+    assert.equal(await options.evaluate(el => el === document.activeElement), true);
+    await options.click(); await archive.getByRole('button', { name: '¿Por qué no está disponible?' }).click();
+    await page.getByRole('dialog').getByText(/está en la papelera/).waitFor();
+    await page.locator('.ov.is-open [aria-label="Cerrar"]').press('Escape');
+    await page.getByRole('dialog').waitFor({ state: 'hidden' });
+    mock.failList = true;
+    await check.click(); await page.getByText(/No pudimos comprobar todos tus archivos/).waitFor();
+    assert.equal(await check.isVisible(), true);
+    await archive.getByText('En la papelera de Drive', { exact: true }).waitFor();
+    mock.failList = false;
+    await check.click(); await page.getByText('Por ahora, estos estudios siguen sin estar disponibles.').waitFor();
+    remote.trashed = false;
+    await check.click(); await page.getByText('Un estudio volvió a estar disponible.').waitFor();
+    await archive.waitFor({ state: 'detached' });
+    remote.trashed = true;
+    await page.reload(); await archive.waitFor();
+    await summary.click(); await search.waitFor();
+    const screenshotDir = process.env.PORTAL_TEST_SCREENSHOTS;
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    for (const width of [1280, 820, 360]) {
+      await page.setViewportSize({ width, height: width === 360 ? 960 : 900 });
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+      assert.ok((await options.boundingBox())!.width >= 44);
+      assert.ok((await options.boundingBox())!.height >= 44);
+      if (screenshotDir && width !== 820) {
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await page.screenshot({ path: path.join(screenshotDir, width === 360 ? 'estudios-no-disponibles-mobile.png' : 'estudios-no-disponibles-desktop.png') });
+      }
+    }
+    await options.tap();
+    assert.equal(await trashLink.isVisible(), true);
     await page.getByRole('button', { name: 'Ocultar de mi biblioteca', exact: true }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Ocultar de mi biblioteca', exact: true }).click();
-    await page.getByText('Estudios ocultos (1)', { exact: true }).waitFor();
+    const hidden = page.locator('#hidden-studies');
+    await hidden.waitFor();
+    await page.getByRole('button', { name: 'Deshacer', exact: true }).click();
+    await archive.waitFor(); await summary.click(); await options.click();
+    await page.getByRole('button', { name: 'Ocultar de mi biblioteca', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Ocultar de mi biblioteca', exact: true }).click();
+    await hidden.waitFor();
     await second.page.goto(base + '/#/estudios');
     await second.page.bringToFront();
     await second.page.evaluate(() => (window as any).P.actions['cloud-sync'](document.createElement('button')));
-    await second.page.getByText('Estudios ocultos (1)', { exact: true }).click();
+    await second.page.locator('#hidden-studies > summary').click();
     assert.equal(await second.page.evaluate(() => (window as any).P.hiddenStudies().length), 1);
     remote.trashed = false;
     await second.page.evaluate(() => (window as any).P.actions['cloud-sync'](document.createElement('button')));
-    await second.page.getByText('Estudios ocultos (1)', { exact: true }).click();
+    assert.equal(await second.page.locator('#hidden-studies > summary').evaluate(el => (el.parentElement as HTMLDetailsElement).open), true);
     await second.page.getByRole('button', { name: 'Volver a mostrar', exact: true }).evaluate(el => el.scrollIntoView({ block: 'center' }));
     await second.page.getByRole('button', { name: 'Volver a mostrar', exact: true }).click();
     await second.page.waitForFunction(() => (window as any).P.studies().length === 1);
     assert.equal(remote.trashed, false);
     await page.bringToFront();
+    // A definitive 404 does not imply the archive is in the trash. Search still requires an explicit selection.
+    mock.files.delete(remote.id);
+    await page.getByRole('button', { name: 'Actualizar', exact: true }).click();
+    await archive.waitFor(); await summary.click(); await options.click();
+    assert.equal(await trashLink.isVisible(), false);
+    await search.click();
+    await page.getByRole('heading', { name: /Pérez Cambet/, level: 1 }).waitFor();
+    await page.click('[data-action=live-open]'); await page.waitForSelector('.res-list');
+    assert.equal(await page.locator('.res-list input:checked').count(), 0);
+    assert.equal(await page.locator('#res-save').isDisabled(), true);
+    assert.equal(mock.uploadStarts, 1);
+    await page.click('.res-list li:first-child .res-row'); await page.click('#res-save');
+    await page.waitForSelector('.fv-success');
+    const catalog = google.drive.list(google.db.upsertUser('account-A', 'a@example.test').id);
+    assert.equal(catalog.length, 1);
+    assert.equal(catalog[0].id, saved.file.catalogId);
+    assert.equal(catalog[0].createdAt, saved.importedAt);
+    assert.equal(catalog[0].status, 'stored');
     identity.sub = 'account-B'; await page.goto(base + '/api/auth/google/start'); await page.waitForSelector('.home-head');
     assert.equal(await page.evaluate(() => (window as any).P.db.studies.length), 0);
     identity.sub = 'account-A'; await page.goto(base + '/api/auth/google/start'); await page.waitForSelector('.home-head');
     assert.equal(await page.evaluate(() => (window as any).P.db.studies.length), 1);
     assert.ok(await page.evaluate(() => localStorage.getItem('portal_pacientes_v1')!.includes('unassigned-legacy')));
+    await page.route('**/api/studies?sync=1', async route => {
+      const response = await route.fetch();
+      const catalog = await response.json();
+      await route.fulfill({ response, json: { ...catalog, studies: [{ ...catalog.studies[0], id: 'synthetic-manual', providerId: 'manual',
+        title: 'Documento de prueba', status: 'remote_missing', unavailableReason: 'inaccessible' }] } });
+    });
+    await page.goto(base + '/#/estudios');
+    await page.getByRole('button', { name: 'Actualizar', exact: true }).click();
+    await archive.waitFor(); await summary.click();
+    await archive.getByText('Documento de prueba', { exact: true }).waitFor();
+    assert.equal(await search.count(), 0);
+    await options.click();
+    assert.equal(await trashLink.count(), 0);
     await second.context.close(); await other.context.close(); await context.close();
     assert.deepEqual(errors, []);
   } finally { await browser?.close(); await manager.shutdown(); server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())); google.db.close(); }

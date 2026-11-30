@@ -99,7 +99,9 @@
 
     const paint = () => {
       if (identityGeneration !== P.identityGeneration || !P.db.session) return;
+      const openArchives = key === 'estudios' ? [...view.querySelectorAll('.study-archive[open]')].map(section => section.id) : [];
       view.innerHTML = out.html + (P.cloudBanner && ['inicio', 'estudios', 'documentos'].includes(key) ? P.cloudBanner() : '');
+      openArchives.forEach(id => { const section = document.getElementById(id); if (section) section.open = true; });
       if (!(opts && opts.quiet)) {
         view.classList.remove('is-entering');
         void view.offsetWidth;

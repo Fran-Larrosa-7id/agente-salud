@@ -124,23 +124,42 @@
 .group-h span:last-child { font-size: 0.9375rem; font-weight: 500; color: var(--text-muted); letter-spacing: 0; }
 
 .disclosure { margin-top: 28px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
-.disclosure summary {
+.disclosure > summary {
   display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 60px; padding: 0 18px 0 20px;
   font-weight: 600; color: var(--navy); cursor: pointer; list-style: none; transition: background-color 160ms ease;
 }
 .disclosure summary::-webkit-details-marker { display: none; }
-@media (hover: hover) and (pointer: fine) { .disclosure summary:hover { background: var(--tint); } }
+@media (hover: hover) and (pointer: fine) { .disclosure > summary:hover { background: var(--tint); } }
 .disc-t { display: inline-flex; align-items: center; gap: 10px; }
 .disc-n { display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 8px; border-radius: 999px; background: var(--warning-soft); color: var(--warning-ink); font-size: 0.875rem; }
 .disc-chev { color: var(--text-muted); transition: transform 240ms var(--ease-out); }
 .disclosure[open] .disc-chev { transform: rotate(180deg); }
-.disc-text { padding: 0 20px 6px; color: var(--text-muted); font-size: 0.9375rem; max-width: 72ch; }
 .disclosure[open] > :not(summary) { animation: rise 240ms var(--ease-out); }
-.study-archive .study-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; padding: 14px 20px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.study-archive { overflow: visible; }
+.study-archive > summary { border-radius: var(--r-lg); }
+.arch-intro { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 0 20px 16px; color: var(--text-muted); font-size: 0.9375rem; }
+.arch-intro p { flex: 1 1 28rem; max-width: 65ch; }
+.study-archive .study-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 20px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.arch-study { display: flex; align-items: center; gap: 12px; flex: 1 1 16rem; min-width: 0; }
+.arch-study .ty { flex: none; }
 .arch-t { min-width: 0; }
-.arch-t .link { min-height: 44px; }
+.arch-t .link { min-height: 44px; display: inline-flex; align-items: center; }
 .arch-t .muted { font-size: 0.875rem; }
-.study-archive button { white-space: normal; scroll-margin-block: 100px; }
+.arch-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; margin-inline-start: auto; }
+.study-archive :is(a, button, summary) { white-space: normal; scroll-margin-block: 100px; }
+.arch-options { position: relative; flex: none; }
+.study-archive .arch-options summary { display: flex; min-height: 44px; width: 44px; padding: 0; justify-content: center; font-size: 1.5rem; list-style: none; cursor: pointer; }
+.arch-option-list { position: absolute; z-index: 3; inset-inline-end: 0; width: min(17rem, calc(100vw - 54px)); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); padding: 4px; box-shadow: var(--shadow-md); }
+.arch-option-list .link { display: flex; width: 100%; min-height: 44px; align-items: center; padding: 6px 10px; text-align: start; }
+.arch-option-list .link:hover { background: var(--tint); }
+@media (max-width: 600px) {
+  .arch-study { flex-basis: 100%; }
+  .arch-actions { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .study-archive[open] > :not(summary) { animation: none; }
+  .study-archive .disc-chev { transition: none; }
+}
 
 /* Estado de la sincronización con Drive (Inicio, Estudios, Documentos). */
 .sync {

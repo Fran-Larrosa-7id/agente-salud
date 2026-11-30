@@ -274,6 +274,7 @@
       el.classList.remove('is-in');
       setTimeout(() => el.remove(), 260);
     }, o.duration || 3600);
+    return el;
   };
 
   /* ---------- Superposiciones ---------- */

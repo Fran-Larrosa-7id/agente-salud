@@ -31,7 +31,7 @@
       authorizations: (saved.authorizations || []).filter(auth => live.has(auth.inst)),
       imports: (saved.imports || []).filter(item => live.has(item.inst)),
       shares: (saved.shares || []).filter(share => ids.has(share.studyId)),
-      activity: studies.filter(study => study.importedAt).map(study => ({ at: study.importedAt, text: 'Importaste un estudio', sub: study.name })),
+      activity: studies.filter(study => study.importedAt).map(study => ({ at: study.importedAt, text: 'Trajiste un estudio', sub: study.name })),
     });
     try { localStorage.setItem(P.STORE_KEY, JSON.stringify(clean)); } catch {}
     return clean;

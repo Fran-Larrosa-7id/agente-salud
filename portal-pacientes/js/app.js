@@ -28,7 +28,8 @@
 
   function shell() {
     const link = (n) => '<a class="nav-link" href="#/' + n.key + '" data-nav="' + n.key + '">' + ic(n.icon, 20) + '<span>' + n.label + '</span></a>';
-    const who = P.userLabel();
+    const who = P.userName();
+    const mail = (P.googleUser && P.googleUser.email) || '';
     return (
       '<div class="shell">' +
       '<aside class="sidebar" aria-label="Navegación principal">' +
@@ -37,7 +38,7 @@
       '<div class="side-bottom"><nav class="nav nav-sub" aria-label="Ayuda">' +
       '<a class="nav-link" href="#/ayuda" data-nav="ayuda">' + ic('help', 20) + '<span>Ayuda</span></a></nav>' +
       '<div class="side-account">' +
-      '<a class="side-user" href="#/perfil" data-nav="perfil">' + P.avatar() + '<span class="side-user-t"><b>Mi cuenta</b>' + (who ? '<span>' + P.esc(who) + '</span>' : '<span>Preferencias y privacidad</span>') + '</span></a>' +
+      '<a class="side-user" href="#/perfil" data-nav="perfil"' + (mail ? ' title="' + P.esc(mail) + '"' : '') + '>' + P.avatar() + '<span class="side-user-t"><b>' + (who ? P.esc(who) : 'Mi cuenta') + '</b><span>' + (who ? 'Mi cuenta' : 'Datos y privacidad') + '</span></span></a>' +
       '<button type="button" class="icon-btn side-logout" data-action="logout" aria-label="Cerrar sesión" title="Cerrar sesión">' + ic('logout', 20) + '</button></div>' +
       '<p class="side-endorse">Una solución de 7Ideas</p></div>' +
       '</aside>' +

@@ -21,7 +21,7 @@
     const [h, min] = (t || '0:0').split(':').map(Number);
     return new Date(y, m - 1, day || 1, h || 0, min || 0);
   };
-  P.fmt = (iso) => { const d = P.toDate(iso); return Number.isNaN(d.getTime()) ? 'Sin fecha' : pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear(); };
+  P.fmt = (iso) => { const d = P.toDate(iso); return Number.isNaN(d.getTime()) ? 'Sin fecha' : d.getDate() + ' ' + MONTHS_SHORT[d.getMonth()] + ' ' + d.getFullYear(); };
   P.fmtLong = (iso) => { const d = P.toDate(iso); return Number.isNaN(d.getTime()) ? 'Sin fecha' : d.getDate() + ' de ' + MONTHS[d.getMonth()] + ' de ' + d.getFullYear(); };
   P.fmtDay = (iso) => { const d = P.toDate(iso); return Number.isNaN(d.getTime()) ? { day: '—', mon: 'sin fecha' } : { day: d.getDate(), mon: MONTHS_SHORT[d.getMonth()] }; };
   P.fmtMonth = (iso) => { const d = P.toDate(iso); return Number.isNaN(d.getTime()) ? 'Sin fecha' : P.cap(MONTHS[d.getMonth()]) + ' ' + d.getFullYear(); };
@@ -105,7 +105,7 @@
     if (i.id === 'yo') return '<span class="mono mono-' + sz + ' t-self" aria-hidden="true">' + P.icon('user', sz === 'lg' ? 20 : 14) + '</span>';
     return '<span class="mono mono-' + sz + ' t-' + i.tone + '" aria-hidden="true">' + i.mono + '</span>';
   };
-  P.instBadge = (id, size) => '<span class="inst">' + P.mono(id, size) + '<span class="inst-name">' + P.esc(P.inst(id).name) + '</span></span>';
+  P.instBadge = (id, size) => '<span class="inst">' + (size ? P.mono(id, size) : '') + '<span class="inst-name">' + P.esc(P.inst(id).name) + '</span></span>';
 
   /* Procedencia: quién aportó el dato y cuándo. Presente en todo el producto. */
   P.prov = (id, date, verb) =>
@@ -173,7 +173,8 @@
 
   /* ---------- Identidad de la cuenta ---------- */
   P.userLabel = () => (P.googleUser && (P.googleUser.email || P.googleUser.name)) || '';
-  P.userName = () => (P.googleUser && P.googleUser.name) || '';
+  P.userName = () => { const n = ((P.googleUser && P.googleUser.name) || '').trim(); return n.includes('@') ? '' : n; };
+  P.greeting = () => { const h = new Date().getHours(); return h >= 6 && h < 13 ? 'Buen día' : h >= 13 && h < 20 ? 'Buenas tardes' : 'Buenas noches'; };
   P.firstName = () => P.userName().trim().split(/\s+/)[0] || '';
   P.userInitials = () => {
     const name = P.userName().trim();
@@ -457,6 +458,6 @@
       }
       P.saveBlob(blob, name);
       P.toast('Descarga iniciada · <span class="num">' + P.esc(name) + '</span>', { icon: 'download' });
-    }).catch(() => P.toast('No pudimos recuperar un archivo íntegro en este navegador. Volvé a importarlo desde la institución.', { icon: 'alert', tone: 'danger' }));
+    }).catch(() => P.toast('No pudimos recuperar un archivo íntegro en este navegador. Volvé a traerlo desde la institución.', { icon: 'alert', tone: 'danger' }));
   };
 })();

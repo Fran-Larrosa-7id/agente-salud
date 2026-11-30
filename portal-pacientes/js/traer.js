@@ -111,13 +111,22 @@
     return '<ul class="inst-list">' + list.map((i) => {
       const auth = P.authorization(i.id);
       const badge = !i.compatible ? P.badge('neutral', 'Próximamente', 'clock')
-        : i.live ? P.badge('teal', 'Importación guiada', 'sparkle')
+        : i.live ? P.badge('teal', 'Con tu usuario', 'user')
         : auth ? P.badge('info', 'Conectada', 'link') : P.badge('teal', 'Compatible', 'check');
       return '<li><button type="button" class="inst-row" data-action="inst-pick" data-id="' + i.id + '"' + (i.compatible ? '' : ' aria-disabled="true"') + '>' +
         P.mono(i.id, 'lg') +
         '<span class="inst-row-main"><span class="inst-row-name">' + i.name + '</span><span class="inst-row-sub">' + P.instSub(i) + '</span></span>' +
         badge + ic('chevron-right', 20, 'chev') + '</button></li>';
     }).join('') + '</ul>';
+  }
+
+  /* Leyenda: solo explica las etiquetas que de verdad aparecen en la lista. */
+  function legend() {
+    const shown = P.INSTITUTIONS.filter((i) => i.featured || F.more);
+    const items = [];
+    if (shown.some((i) => i.compatible && i.live)) items.push(ic('user', 16) + '<b>Con tu usuario:</b>&nbsp;entrás con el usuario y la contraseña de esa institución, y traemos tus archivos originales.');
+    if (shown.some((i) => i.compatible && !i.live && !P.authorization(i.id))) items.push(ic('check', 16) + '<b>Compatible:</b>&nbsp;traemos tus estudios automáticamente.');
+    return items.length ? '<p class="legend">' + items.map((x) => '<span>' + x + '</span>').join('') + '</p>' : '';
   }
 
   function viewSelect() {
@@ -128,8 +137,7 @@
       '<label class="search search-lg"><span class="sr-only">Buscar institución</span>' + ic('search', 22) +
       '<input type="search" id="inst-q" data-input="inst-q" value="' + P.esc(F.q) + '" placeholder="Buscá por nombre, tipo o localidad" autocomplete="off"></label>' +
       '<div class="list-head"><h2 class="list-h" id="inst-h">' + (F.q ? 'Resultados' : 'Instituciones conocidas') + '</h2>' +
-      '<p class="legend"><span>' + ic('check', 16) + 'Compatible: podemos traer tus estudios automáticamente.</span>' +
-      '<span>' + ic('sparkle', 16) + 'Vos iniciás sesión y el asistente trae tus archivos originales.</span></p></div>' +
+      legend() + '</div>' +
       '<div id="inst-results">' + instRows() + '</div>' +
       (F.q || F.more || !hidden ? '' : '<button type="button" class="more-btn" data-action="inst-more">' + ic('plus', 18) + 'Ver más instituciones <span class="num">(' + hidden + ')</span></button>') +
       '<p class="flow-foot">¿No encontrás la tuya? <button type="button" class="link" data-action="inst-suggest">Sugerir una institución</button></p>'
@@ -430,7 +438,7 @@
         '</li>').join('') + '</ul>' +
       '<p class="flow-sub center">' + (P.storageBackend === 'google_drive' ? 'Guardados en tu Google Drive. Podés verlos desde otro dispositivo ingresando con la misma cuenta Google.' : 'Los archivos quedan guardados en este navegador y dispositivo. No se sincronizan con otros equipos; si borrás sus datos, se eliminan.') + '</p>' +
       '<div class="flow-actions center"><a class="btn btn-secondary btn-lg" href="#/estudios">Volver a Estudios</a>' +
-      '<a class="btn btn-accent btn-lg" href="' + (F.saved.length === 1 ? '#/estudios/' + encodeURIComponent(F.saved[0].id) : '#/estudios') + '" data-action="see-imported">' + (F.saved.length === 1 ? 'Ver estudio importado' : 'Ver estudios') + ic('arrow-right', 20) + '</a></div>' +
+      '<a class="btn btn-accent btn-lg" href="' + (F.saved.length === 1 ? '#/estudios/' + encodeURIComponent(F.saved[0].id) : '#/estudios') + '" data-action="see-imported">' + (F.saved.length === 1 ? 'Ver estudio' : 'Ver estudios') + ic('arrow-right', 20) + '</a></div>' +
       '<p class="flow-foot center"><button type="button" class="link" data-action="flow-restart">Traer estudios de otra institución</button></p>'
     );
   }
@@ -546,7 +554,7 @@
       ['Elegís cuáles traer', 'El asistente descarga los archivos originales y los guarda en tu portal.'],
     ];
     return (
-      '<div class="flow-inst">' + P.mono(i.id, 'lg') + '<span class="fi-t"><b>' + i.name + '</b><span>' + P.instSub(i) + ' · Importación guiada</span></span>' +
+      '<div class="flow-inst">' + P.mono(i.id, 'lg') + '<span class="fi-t"><b>' + i.name + '</b><span>' + P.instSub(i) + ' · Entrás con tu usuario</span></span>' +
       '<button type="button" class="link" data-action="flow-back">Cambiar</button></div>' +
       '<h1 class="flow-title">Vamos a abrir ' + i.name + '</h1>' +
       '<p class="flow-sub">Iniciá sesión directamente en su sitio. Cuando termines, seguimos automáticamente.</p>' +

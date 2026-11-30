@@ -28,7 +28,7 @@
     const sub = studies.length
       ? '<span class="num">' + P.plural(studies.length, 'estudio', 'estudios') + '</span>' + (sources.length ? ' de ' + P.plural(sources.length, 'institución', 'instituciones') : '') + ', ' + where + '.'
       : 'Acá vas a tener tus estudios de distintas instituciones, juntos y con su origen.';
-    const head = '<header class="home-head"><h1 class="page-title" tabindex="-1">Hola' + (name ? ', ' + P.esc(name) : '') + '</h1><p class="page-sub">' + sub + '</p></header>';
+    const head = '<header class="home-head"><h1 class="page-title" tabindex="-1">' + (name ? 'Hola, ' + P.esc(name) : P.greeting()) + '</h1><p class="page-sub">' + sub + '</p></header>';
 
     if (!studies.length) {
       return { title: 'Inicio', html: head + bringPanel(true) +
@@ -40,22 +40,21 @@
 
     const perInst = sources.map((id) => [id, studies.filter((s) => s.inst === id).length]);
     return { title: 'Inicio', html: head +
-      '<div class="home-grid">' +
+      '<div class="home-grid"><div class="home-main">' +
       '<section class="home-recent" aria-labelledby="h-recientes"><div class="sec-head"><h2 class="sec-title" id="h-recientes">Últimos estudios</h2>' +
       (studies.length > 4 ? '<a class="link" href="#/estudios">Ver los ' + studies.length + ' estudios' + ic('arrow-right', 18) + '</a>' : '<a class="link" href="#/estudios">Ver en Estudios' + ic('arrow-right', 18) + '</a>') + '</div>' +
       '<ul class="list study-list">' + studies.slice(0, 4).map(P.studyRow).join('') + '</ul></section>' +
-      '<aside class="home-side">' + bringPanel(false) +
       (perInst.length ? '<section class="home-sources" aria-labelledby="h-src"><h2 class="sec-title" id="h-src">Tus instituciones</h2><ul class="src-rows">' +
-        perInst.map((x) => { const i = P.inst(x[0]); return '<li><a class="src-row" href="#/estudios" data-action="est-inst-go" data-id="' + i.id + '">' + P.mono(i.id, 'md') + '<span class="src-row-t"><b>' + P.esc(i.name) + '</b><span>' + P.esc(i.kind) + '</span></span><span class="src-row-n num">' + x[1] + '</span></a></li>'; }).join('') +
+        perInst.map((x) => { const i = P.inst(x[0]); return '<li><a class="src-row" href="#/estudios" data-action="est-inst-go" data-id="' + i.id + '">' + P.mono(i.id, 'md') + '<span class="src-row-t"><b>' + P.esc(i.name) + '</b><span>' + P.esc(i.kind) + '</span></span><span class="src-row-n num">' + P.plural(x[1], 'estudio', 'estudios') + '</span></a></li>'; }).join('') +
         '</ul></section>' : '') +
-      '</aside></div>' };
+      '</div><aside class="home-side">' + bringPanel(false) + '</aside></div>' };
   };
   /* Bloque «Traer mis estudios» con la ilustración animada. */
   function bringPanel(first) {
     return (
       '<section class="bring' + (first ? ' bring-first' : '') + '" aria-labelledby="bring-t">' +
       '<div class="bring-art" data-art>' + P.art.gather() + '</div>' +
-      '<div class="bring-copy"><h2 class="bring-title" id="bring-t">' + (first ? 'Traé tus primeros estudios' : 'Sumá estudios de otra institución') + '</h2>' +
+      '<div class="bring-copy"><h2 class="bring-title" id="bring-t">' + (first ? 'Traé tus primeros estudios' : 'Traé estudios de otra institución') + '</h2>' +
       '<p class="bring-text">Elegís la institución, ingresás en su sitio y guardamos los originales en tu cuenta. Sin descargar ni subir archivos.</p>' +
       '<a class="btn btn-accent' + (first ? ' btn-lg' : '') + '" href="#/traer">' + ic('import', 20) + 'Traer mis estudios</a>' +
       '<p class="bring-note">' + ic('lock', 16) + 'Nunca guardamos tu contraseña de otras instituciones.</p></div></section>'
@@ -216,7 +215,7 @@
       return P.empty({
         icon: 'flask',
         title: 'Todavía no tenés estudios guardados',
-        text: 'Podés incorporarlos desde una institución compatible, sin descargar ni subir archivos.',
+        text: 'Podés traerlos desde una institución compatible, sin descargar ni subir archivos.',
         action: '<a class="btn btn-accent btn-lg" href="#/traer">' + ic('import', 20) + 'Traer mis primeros estudios</a>',
       });
     }
@@ -295,28 +294,35 @@
     const years = Array.from(new Set(all.map((s) => (s.date || '').slice(0, 4)).filter(Boolean))).sort().reverse();
     const insts = Array.from(new Set(all.map((s) => s.inst)));
     const count = (t) => all.filter((s) => t === 'todos' || s.type === t).length;
-    const types = [['todos', 'Todos'], ['laboratorio', 'Laboratorio'], ['imagenes', 'Imágenes'], ['otros', 'Otros']];
+    // Solo tipos con estudios; con un único tipo, los chips no aportan nada.
+    const present = [['laboratorio', 'Laboratorio'], ['imagenes', 'Imágenes'], ['otros', 'Otros']].filter((t) => count(t[0]));
+    const types = present.length > 1 ? [['todos', 'Todos']].concat(present) : [];
+    if (!types.some((t) => t[0] === est.type)) est.type = 'todos';
+    // Año, institución y orden recién sirven con muchos estudios; con pocos alcanza el buscador.
+    const many = all.length >= 20;
+    if (!many) Object.assign(est, { year: 'todos', inst: est.inst === 'todas' || insts.includes(est.inst) ? est.inst : 'todas', sort: 'desc' });
     const ji = P.ui.justImported;
     const importedLabels = ji?.ids.some(id => all.some(study => study.id === id && study.isNew));
 
     const html =
       pageHead('Estudios', 'Resultados e informes de todas tus instituciones, en un solo lugar.',
         '<a class="btn btn-accent btn-lg head-cta" href="#/traer">' + ic('import', 20) + 'Traer mis estudios</a>') +
-      (ji?.ids.length ? '<div class="notice" role="status">' + P.mono(ji.inst, 'md') + '<p><b>Agregaste ' + P.plural(ji.ids.length, 'estudio', 'estudios') + ' de ' + P.inst(ji.inst).name + '.</b>' +
+      (ji?.ids.length ? '<div class="notice" role="status">' + P.mono(ji.inst, 'md') + '<p><b>Trajiste ' + P.plural(ji.ids.length, 'estudio', 'estudios') + ' de ' + P.inst(ji.inst).name + '.</b>' +
         (importedLabels ? ' Buscá la etiqueta «Nuevo» en los estudios que todavía no abriste.' : '') + '</p>' +
         '<button class="icon-btn" type="button" data-action="dismiss-import" aria-label="Cerrar aviso">' + ic('x', 20) + '</button></div>' : '') +
       (all.length
         ? '<div class="toolbar">' +
           '<label class="search"><span class="sr-only">Buscar estudios</span>' + ic('search', 20) +
           '<input type="search" id="est-q" data-input="est-q" value="' + P.esc(est.q) + '" placeholder="Buscar por nombre o institución" autocomplete="off"></label>' +
-          '<div class="selects">' +
+          (!many && est.inst !== 'todas' ? '<button type="button" class="chip chip-filter" data-action="est-inst-clear" aria-label="Quitar filtro: ' + P.esc(P.inst(est.inst).name) + '">' + P.esc(P.inst(est.inst).name) + ic('x', 16) + '</button>' : '') +
+          (many ? '<div class="selects">' +
           '<label class="select"><span class="select-l">Año</span><select data-change="est-year">' + option('todos', 'Todos', est.year) + years.map((y) => option(y, y, est.year)).join('') + '</select></label>' +
           '<label class="select"><span class="select-l">Institución</span><select data-change="est-inst">' + option('todas', 'Todas', est.inst) + insts.map((i) => option(i, P.inst(i).name, est.inst)).join('') + '</select></label>' +
           '<label class="select"><span class="select-l">Orden</span><select data-change="est-sort">' + option('desc', 'Más recientes', est.sort) + option('asc', 'Más antiguos', est.sort) + option('az', 'Nombre (A–Z)', est.sort) + '</select></label>' +
-          '</div></div>' +
-          '<div class="chips" role="group" aria-label="Tipo de estudio">' + types.map((t) =>
+          '</div>' : '') + '</div>' +
+          (types.length ? '<div class="chips" role="group" aria-label="Tipo de estudio">' + types.map((t) =>
             '<button type="button" class="chip" data-action="est-type" data-value="' + t[0] + '" aria-pressed="' + (est.type === t[0]) + '">' + t[1] + ' <span class="chip-count num">' + count(t[0]) + '</span></button>'
-          ).join('') + '</div>'
+          ).join('') + '</div>' : '')
         : '') +
       '<div id="est-results">' + studiesResults() + '</div>' + archivedStudies();
     return { title: 'Estudios', html, skeleton: 'list' };
@@ -332,6 +338,7 @@
     document.querySelectorAll('[data-action="est-type"]').forEach((b) => b.setAttribute('aria-pressed', b === el));
     refreshStudies();
   };
+  A['est-inst-clear'] = () => { est.inst = 'todas'; P.rerender(); };
   A['est-clear'] = () => { Object.assign(est, { q: '', type: 'todos', year: 'todos', inst: 'todas', sort: 'desc' }); P.rerender(); };
   A['dismiss-import'] = (el) => { P.ui.justImported = null; const n = el.closest('.notice'); n.classList.add('is-out'); setTimeout(() => n.remove(), 200); };
 
@@ -679,7 +686,7 @@
       '<a class="tab" role="tab" href="#/perfil/' + t[0] + '" aria-selected="' + (t[0] === tab) + '"' + (t[0] === tab ? ' aria-current="page"' : '') + '>' + t[1] + '</a>').join('') + '</div>';
     const head =
       '<header class="profile-head">' + P.avatar('lg') +
-      '<div><h1 class="page-title" tabindex="-1">' + (P.userName() ? P.esc(P.userName()) : 'Mi cuenta') + '</h1><p class="page-sub">' + (P.googleUser && P.googleUser.email ? P.esc(P.googleUser.email) : 'Preferencias y privacidad de tus estudios importados.') + '</p></div></header>';
+      '<div><h1 class="page-title" tabindex="-1">' + (P.userName() ? P.esc(P.userName()) : 'Mi cuenta') + '</h1><p class="page-sub">' + (P.googleUser && P.googleUser.email ? P.esc(P.googleUser.email) : 'Preferencias y privacidad de tus estudios.') + '</p></div></header>';
     const body = { datos: perfilDatos, seguridad: perfilSeguridad, privacidad: perfilPrivacidad }[tab]() + (P.renderDrivePanel ? P.renderDrivePanel() : '');
     return { title: PERFIL_TABS.find((t) => t[0] === tab)[1] + ' · Mi perfil', html: head + tabs + '<div class="tab-panel" role="tabpanel">' + body + '</div>' };
   };
@@ -741,7 +748,7 @@
 
   S.ayuda = function () {
     const faq = [
-      ['¿De dónde sale la información de mi portal?', 'De los estudios que elegiste importar desde las instituciones disponibles. Cada estudio conserva su origen y su archivo original.'],
+      ['¿De dónde sale la información de mi portal?', 'De los estudios que elegiste traer desde las instituciones disponibles. Cada estudio conserva su origen y su archivo original.'],
       ['¿Cómo traigo estudios de otro laboratorio?', 'Entrá a Estudios y tocá «Traer mis estudios». Elegís la institución, iniciás sesión en su sitio oficial y elegís qué estudios guardar.'],
       ['¿El portal guarda mi contraseña de otras instituciones?', 'No. La contraseña la escribís solo en el sitio de cada institución. El portal recibe únicamente tu autorización para buscar estudios, y podés quitarla cuando quieras.'],
       ['¿Quién puede ver mis datos?', 'Solo vos. Si compartís un estudio, elegís qué incluir y por cuánto tiempo, y podés revocar el acceso en cualquier momento desde Mi perfil → Privacidad.'],

@@ -124,8 +124,8 @@
   function legend() {
     const shown = P.INSTITUTIONS.filter((i) => i.featured || F.more);
     const items = [];
-    if (shown.some((i) => i.compatible && i.live)) items.push(ic('user', 16) + '<b>Con tu usuario:</b>&nbsp;entrás con el usuario y la contraseña de esa institución, y traemos tus archivos originales.');
-    if (shown.some((i) => i.compatible && !i.live && !P.authorization(i.id))) items.push(ic('check', 16) + '<b>Compatible:</b>&nbsp;traemos tus estudios automáticamente.');
+    if (shown.some((i) => i.compatible && i.live)) items.push(ic('user', 16) + '<span class="legend-t"><b>Con tu usuario:</b> entrás con el usuario y la contraseña de esa institución, y traemos tus archivos originales.</span>');
+    if (shown.some((i) => i.compatible && !i.live && !P.authorization(i.id))) items.push(ic('check', 16) + '<span class="legend-t"><b>Compatible:</b> traemos tus estudios automáticamente.</span>');
     return items.length ? '<p class="legend">' + items.map((x) => '<span>' + x + '</span>').join('') + '</p>' : '';
   }
 

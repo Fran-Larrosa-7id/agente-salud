@@ -11,7 +11,9 @@
     { key: 'historial', label: 'Historial', icon: 'history' },
     { key: 'documentos', label: 'Documentos', icon: 'file' },
   ];
-  const MOBILE_NAV = ['inicio', 'salud', 'estudios', 'documentos'];
+  const MOBILE_NAV = ['inicio', 'salud', 'estudios', 'historial'];
+  /* Documentos solo aparece en el menú cuando hay recetas o indicaciones: vacío confunde. */
+  const navItems = () => NAV.filter((n) => n.key !== 'documentos' || P.ownDocuments().length);
   const SEEN = new Set();
   let lastTop = null;
   let renderVersion = 0;
@@ -31,7 +33,7 @@
       '<div class="shell">' +
       '<aside class="sidebar" aria-label="Navegación principal">' +
       '<a class="brand" href="#/inicio" aria-label="Portal de Pacientes, ir al inicio">' + P.logo(34) + '<span class="brand-text"><span class="brand-name">Portal de Pacientes</span><span class="brand-sub">Vertical Salud</span></span></a>' +
-      '<nav class="nav nav-main"><span class="nav-ind" aria-hidden="true"></span>' + NAV.map(link).join('') + '</nav>' +
+      '<nav class="nav nav-main"><span class="nav-ind" aria-hidden="true"></span>' + navItems().map(link).join('') + '</nav>' +
       '<div class="side-bottom"><nav class="nav nav-sub" aria-label="Ayuda">' +
       '<a class="nav-link" href="#/ayuda" data-nav="ayuda">' + ic('help', 20) + '<span>Ayuda</span></a></nav>' +
       '<div class="side-account">' +
@@ -92,7 +94,7 @@
     document.title = out.title + ' · Portal de Pacientes';
 
     document.querySelectorAll('[data-nav]').forEach((a) => {
-      const on = a.dataset.nav === top || (a.dataset.nav === 'more' && ['historial', 'perfil', 'ayuda'].includes(top));
+      const on = a.dataset.nav === top || (a.dataset.nav === 'more' && ['documentos', 'perfil', 'ayuda'].includes(top));
       if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
     moveNavIndicator();
@@ -219,7 +221,7 @@
       title: 'Más opciones',
       body:
         '<nav class="sheet-nav" aria-label="Más opciones">' +
-        '<a href="#/historial">' + ic('history', 22) + '<span>Historial</span>' + ic('chevron-right', 20, 'chev') + '</a>' +
+        (P.ownDocuments().length ? '<a href="#/documentos">' + ic('file', 22) + '<span>Documentos</span>' + ic('chevron-right', 20, 'chev') + '</a>' : '') +
         '<a href="#/perfil">' + ic('user', 22) + '<span>Mi perfil</span>' + ic('chevron-right', 20, 'chev') + '</a>' +
         '<a href="#/perfil/privacidad">' + ic('shield', 22) + '<span>Privacidad y accesos</span>' + ic('chevron-right', 20, 'chev') + '</a>' +
         '<a href="#/ayuda">' + ic('help', 22) + '<span>Ayuda</span>' + ic('chevron-right', 20, 'chev') + '</a>' +

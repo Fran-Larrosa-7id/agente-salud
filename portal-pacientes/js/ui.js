@@ -11,6 +11,7 @@
 
   P.esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   P.cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  P.fold = (s) => String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   P.toDate = (iso) => {
     if (iso instanceof Date) return iso;
     if (typeof iso !== 'string' || !iso) return new Date(NaN);
@@ -24,6 +25,7 @@
   P.fmtLong = (iso) => { const d = P.toDate(iso); return Number.isNaN(d.getTime()) ? 'Sin fecha' : d.getDate() + ' de ' + MONTHS[d.getMonth()] + ' de ' + d.getFullYear(); };
   P.fmtDay = (iso) => { const d = P.toDate(iso); return Number.isNaN(d.getTime()) ? { day: '—', mon: 'sin fecha' } : { day: d.getDate(), mon: MONTHS_SHORT[d.getMonth()] }; };
   P.fmtMonth = (iso) => { const d = P.toDate(iso); return Number.isNaN(d.getTime()) ? 'Sin fecha' : P.cap(MONTHS[d.getMonth()]) + ' ' + d.getFullYear(); };
+  P.fmtShort = (iso) => { const d = P.toDate(iso); return Number.isNaN(d.getTime()) ? 'Sin fecha' : d.getDate() + ' ' + MONTHS_SHORT[d.getMonth()] + ' ' + d.getFullYear(); };
   P.fmtTime = (iso) => { const d = P.toDate(iso); return Number.isNaN(d.getTime()) ? '—' : pad(d.getHours()) + ':' + pad(d.getMinutes()); };
   P.fmtDateTime = (iso) => P.fmt(iso) + ', ' + P.fmtTime(iso) + ' h';
   P.fmtToday = () => { const d = P.TODAY; return P.cap(DAYS[d.getDay()]) + ' ' + d.getDate() + ' de ' + MONTHS[d.getMonth()]; };
@@ -42,6 +44,53 @@
     return 'en ' + days + ' días';
   };
   P.fmtDni = (digits) => digits.replace(/\D/g, '').slice(0, 8).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+
+  /* ---------- Nombres de estudios legibles ----------
+     Las instituciones envían nombres en mayúsculas, sin tildes y abreviados («RX TORAX FTE»).
+     Esto solo cambia cómo se muestran: el dato guardado no se modifica. */
+  const MODALITY = { rx: 'Radiografía', radiografia: 'Radiografía', eco: 'Ecografía', ecografia: 'Ecografía', tac: 'Tomografía', tc: 'Tomografía', tomografia: 'Tomografía', rmn: 'Resonancia magnética', rm: 'Resonancia magnética', resonancia: 'Resonancia', mamografia: 'Mamografía', densitometria: 'Densitometría', ecocardiograma: 'Ecocardiograma', electrocardiograma: 'Electrocardiograma', ecodoppler: 'Ecodoppler', doppler: 'Doppler' };
+  const PHRASES = { 'fte y perf': '(frente y perfil)', 'f y p': '(frente y perfil)', 'frente y perfil': '(frente y perfil)', fyp: '(frente y perfil)', fte: '(frente)', frente: '(frente)', perf: '(perfil)', 'c/cte': 'con contraste', 'c/contraste': 'con contraste', 's/cte': 'sin contraste', 's/contraste': 'sin contraste', bilat: 'bilateral' };
+  const WORDS = { doppler: 'Doppler', torax: 'tórax', craneo: 'cráneo', pelvica: 'pélvica', prostata: 'próstata', hepatico: 'hepático', hepatica: 'hepática', ginecologica: 'ginecológica', obstetrica: 'obstétrica', toracico: 'torácico', toracica: 'torácica', pulmon: 'pulmón', pulmones: 'pulmones', panoramica: 'panorámica', femur: 'fémur', humero: 'húmero', perone: 'peroné', oido: 'oído', region: 'región', via: 'vía', analisis: 'análisis', clinico: 'clínico', clinica: 'clínica', quimica: 'química', magnetica: 'magnética', cardiaco: 'cardíaco', cardiaca: 'cardíaca', vesicula: 'vesícula', rinon: 'riñón', rinones: 'riñones', muneca: 'muñeca', higado: 'hígado', organos: 'órganos', articulacion: 'articulación', sacroiliaca: 'sacroilíaca', tendon: 'tendón', utero: 'útero', clavicula: 'clavícula', escapula: 'escápula', mandibula: 'mandíbula', orbitas: 'órbitas', encefalo: 'encéfalo', corazon: 'corazón', testiculos: 'testículos', testiculo: 'testículo', organica: 'orgánica', basico: 'básico', basica: 'básica', rutina: 'rutina', glucemia: 'glucemia', biopsia: 'biopsia', citologia: 'citología', anatomia: 'anatomía', patologica: 'patológica', hematologia: 'hematología', serologia: 'serología', bioquimica: 'bioquímica', inmunologia: 'inmunología', endocrinologia: 'endocrinología', urologia: 'urología' };
+  const ACRONYMS = new Set(['hiv', 'vih', 'tsh', 'psa', 'hdl', 'ldl', 't3', 't4', 'vsg', 'hcg', 'pcr', 'ecg', 'dicom', 'ast', 'alt', 'hba1c', 'igg', 'igm', 'ige', 'vdrl', 'atm', 'adn', 'covid', 'covid-19']);
+  const NOUNS = new Set(['tórax', 'tiroides', 'abdomen', 'cráneo', 'columna', 'rodilla', 'rodillas', 'hombro', 'hombros', 'cadera', 'caderas', 'mano', 'manos', 'pie', 'pies', 'tobillo', 'tobillos', 'codo', 'codos', 'muñeca', 'muñecas', 'pelvis', 'mama', 'mamas', 'próstata', 'cuello', 'partes', 'senos', 'hígado', 'riñón', 'riñones', 'vesícula', 'pulmón', 'pulmones', 'fémur', 'húmero', 'cara', 'huesos', 'útero', 'ovarios', 'testículos', 'testículo', 'pierna', 'piernas', 'brazo', 'antebrazo', 'muslo', 'dedo', 'dedos', 'clavícula', 'escápula', 'sacro', 'coxis', 'mandíbula', 'oído', 'órbitas', 'cerebro', 'encéfalo', 'corazón', 'arterias', 'venas', 'vasos', 'cuerpo', 'hombros']);
+  const MASC = new Set(['hombro', 'pie', 'codo', 'tobillo', 'brazo', 'antebrazo', 'muslo', 'oído', 'ojo', 'dedo', 'pulgar', 'fémur', 'húmero', 'peroné', 'seno', 'testículo', 'riñón', 'pulmón', 'ovario', 'tendón']);
+  P.prettyName = function (raw) {
+    const name = String(raw == null ? '' : raw).replace(/\s+/g, ' ').trim();
+    const letters = name.replace(/[^A-Za-zÁÉÍÓÚÑÜáéíóúñü]/g, '');
+    if (letters.length < 3 || letters !== letters.toUpperCase()) return name;
+    const t = name.toLowerCase().split(' ');
+    const out = [];
+    let lastNoun = '';
+    for (let i = 0; i < t.length; i++) {
+      const three = t.slice(i, i + 3).join(' ').replace(/\.$/, '');
+      if (PHRASES[three] && i + 2 < t.length) { out.push(PHRASES[three]); i += 2; continue; }
+      const key = t[i].replace(/[.,;:]+$/, '');
+      let w;
+      if (PHRASES[key]) w = PHRASES[key];
+      else if (key === 'der' || key === 'izq' || key === 'derecho' || key === 'derecha' || key === 'izquierdo' || key === 'izquierda') {
+        const base = key.startsWith('der') ? 'derech' : 'izquierd';
+        const plural = /s$/.test(lastNoun);
+        w = base + (MASC.has(lastNoun.replace(/s$/, '')) ? 'o' : 'a') + (plural ? 's' : '');
+      } else if (!out.length && MODALITY[key]) w = MODALITY[key];
+      else if (ACRONYMS.has(key)) w = key.toUpperCase();
+      else w = WORDS[key] || t[i];
+      if (NOUNS.has(w) || MASC.has(w)) lastNoun = w;
+      out.push(w);
+    }
+    // «Ecografía tiroides» → «Ecografía de tiroides»: solo cuando sigue un órgano o zona del cuerpo.
+    const modality = Object.values(MODALITY).includes(out[0]);
+    const next = out[0] === 'Resonancia' && out[1] === 'magnética' ? 2 : 1;
+    if (modality && NOUNS.has(out[next])) out.splice(next, 0, 'de');
+    const text = out.join(' ');
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  };
+  /* Los nombres genéricos («Resultados de laboratorio») se repiten: les sumamos la fecha para distinguirlos. */
+  const GENERIC = /^(resultados? de laboratorio|análisis de laboratorio|estudio de im[aá]genes|estudio|informe)$/i;
+  P.studyName = (s) => {
+    const n = P.prettyName(s && s.name);
+    if (!s || !GENERIC.test(n) || !s.date || Number.isNaN(P.toDate(s.date).getTime())) return n;
+    return (s.type === 'laboratorio' ? 'Análisis de laboratorio' : s.type === 'imagenes' ? 'Estudio de imágenes' : n) + ' del ' + P.fmtShort(s.date);
+  };
 
   /* ---------- Componentes ---------- */
   P.TYPES = {
@@ -80,7 +129,7 @@
     return '<span class="ty ' + t.cls + (size === 'lg' ? ' ty-lg' : '') + '" aria-hidden="true">' + P.icon(t.icon, size === 'lg' ? 26 : 22) + '</span>';
   };
 
-  const studyTitle = s => '<span class="study-title"><span class="study-name">' + P.esc(s.name) + '</span>' +
+  const studyTitle = s => '<span class="study-title"><span class="study-name">' + P.esc(P.studyName(s)) + '</span>' +
     (s.isNew ? P.badge('new', 'Nuevo') : '') + '</span>';
 
   P.studyRow = (s) => {

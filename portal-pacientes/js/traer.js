@@ -370,7 +370,7 @@
         const t = P.TYPES[s.type];
         return '<li style="--i:' + k + '"><label class="res-row"><input type="checkbox" data-change="res-one" value="' + s.id + '"' + (F.selected.has(s.id) ? ' checked' : '') + '>' +
           '<span class="cbox" aria-hidden="true">' + ic('check', 16) + '</span>' + P.typeTile(s.type) +
-          '<span class="res-main"><span class="res-name">' + s.name + '</span><span class="res-sub">' + t.label + ' · PDF · ' + P.plural(s.pages, 'página', 'páginas') + '</span></span>' +
+          '<span class="res-main"><span class="res-name">' + P.esc(P.studyName(s)) + '</span><span class="res-sub">' + t.label + ' · PDF · ' + P.plural(s.pages, 'página', 'páginas') + '</span></span>' +
           '<span class="res-date num">' + P.fmt(s.date) + '</span></label></li>';
       }).join('') + '</ul></div>' +
       '<div class="res-bar"><div class="res-bar-in"><p class="res-count" aria-live="polite"><b class="num" id="sel-count">' + F.selected.size + '</b> <span id="sel-word">' + (F.selected.size === 1 ? 'estudio seleccionado' : 'estudios seleccionados') + '</span></p>' +
@@ -422,10 +422,10 @@
     return (
       '<div class="done-mark done-mark-lg" aria-hidden="true"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-16"/></svg></div>' +
       '<h1 class="flow-title center">' + (n ? '¡Listo! Tus estudios ya están en tu historial.' : 'Tus estudios están disponibles.') + '</h1>' +
-      '<p class="flow-sub center">' + (n ? '<b>' + P.plural(n, 'estudio agregado', 'estudios agregados') + '</b> desde ' + i.name + '. También los vas a encontrar en Documentos y en tu Historial.' : 'Podés consultarlos en Estudios y Documentos.') +
+      '<p class="flow-sub center">' + (n ? '<b>' + P.plural(n, 'estudio agregado', 'estudios agregados') + '</b> desde ' + i.name + '. También los vas a encontrar en tu Historial.' : 'Podés consultarlos en Estudios.') +
       (existing.length ? '<br>' + P.plural(existing.length, 'estudio ya registrado', 'estudios ya registrados') + ' en tu portal.' : '') + '</p>' +
       '<ul class="success-list">' + all.map((s, k) =>
-        '<li style="--i:' + k + '">' + ic('check', 18) + '<span class="sl-name">' + P.esc(s.name) + (F.saved.includes(s) ? '' : ' · Estudio existente') + '</span><span class="num muted">' + P.fmt(s.date) + '</span>' +
+        '<li style="--i:' + k + '">' + ic('check', 18) + '<span class="sl-name">' + P.esc(P.studyName(s)) + (F.saved.includes(s) ? '' : ' · Estudio existente') + '</span><span class="num muted">' + P.fmt(s.date) + '</span>' +
         (s.file ? '<button type="button" class="btn btn-secondary btn-sm sl-dl" data-action="doc-download" data-id="doc-' + s.id + '" aria-label="Descargar ' + (s.file.kind === 'DICOM_ZIP' ? 'estudio DICOM' : 'PDF') + ' del ' + P.fmt(s.date) + '">' + ic('download', 16) + '<span>' + (s.file.kind === 'DICOM_ZIP' ? 'ZIP DICOM' : 'PDF') + '</span></button>' : '') +
         '</li>').join('') + '</ul>' +
       '<p class="flow-sub center">' + (P.storageBackend === 'google_drive' ? 'Guardados en tu Google Drive. Podés verlos desde otro dispositivo ingresando con la misma cuenta Google.' : 'Los archivos quedan guardados en este navegador y dispositivo. No se sincronizan con otros equipos; si borrás sus datos, se eliminan.') + '</p>' +
@@ -965,8 +965,8 @@
   }
   function studyLabel(s) {
     return s.provider === 'centrodm' || s.provider === 'rdcchacabuco'
-      ? P.esc(s.title || 'Estudio de imágenes')
-      : 'Resultados de laboratorio' + (s.date ? ' · ' + P.fmt(s.date) : ' · Sin fecha');
+      ? P.esc(P.studyName({ name: s.title || 'Estudio de imágenes', type: 'imagenes', date: s.date }))
+      : P.esc(P.studyName({ name: 'Resultados de laboratorio', type: 'laboratorio', date: s.date }));
   }
   function viewLiveResults() {
     const i = P.inst(F.inst);

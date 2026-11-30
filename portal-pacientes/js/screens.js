@@ -84,6 +84,10 @@
         (counts[t[0]] ? ' <span class="tab-count num">' + counts[t[0]] + '</span>' : '') + '</a>'
       ).join('') + '</div>';
 
+    if (!counts.antecedentes && !counts.alergias && !P.db.meds.length && !counts.vacunas) {
+      return { title: 'Mi salud', html: pageHead('Mi salud', 'Tus alergias, medicación, vacunas y antecedentes, con el origen de cada dato.') +
+        P.empty({ icon: 'heart', title: 'Tu ficha de salud todavía está vacía', text: 'Acá se van a juntar tus alergias, medicación, vacunas y antecedentes. Por ahora, las instituciones que conectaste envían estudios, no estos datos.', action: '<a class="btn btn-secondary" href="#/estudios">' + ic('flask', 20) + 'Ver mis estudios</a>' }) };
+    }
     const body = { resumen: saludResumen, antecedentes: saludAntecedentes, alergias: saludAlergias, medicacion: saludMedicacion, vacunas: saludVacunas }[tab]();
     const title = tab === 'resumen' ? 'Mi salud' : SALUD_TABS.find((t) => t[0] === tab)[1] + ' · Mi salud';
     return {
@@ -93,7 +97,10 @@
   };
 
   function saludResumen() {
-    const sources = P.sourceInstitutions();
+    // Origen: solo quienes aportaron datos de salud (los estudios no cuentan acá).
+    const healthData = [].concat(P.db.allergies, P.db.conditions, P.db.meds, P.db.vaccines);
+    const sources = Array.from(new Set(healthData.map((x) => x.inst).filter((id) => id && id !== 'yo')));
+    const declared = healthData.some((x) => x.inst === 'yo');
     const rows = [
       ['alergias', 'alert', 'Alergias', P.db.allergies, (a) => a.name, 'Todavía no hay alergias registradas.', 'registrada', 'registradas'],
       ['antecedentes', 'clipboard', 'Antecedentes', P.db.conditions, (c) => c.name, 'Todavía no hay antecedentes registrados.', 'registrado', 'registrados'],
@@ -118,9 +125,9 @@
         const i = P.inst(id);
         return '<li>' + P.mono(id, 'md') + '<span><b>' + P.esc(i.name) + '</b><span>' + P.esc(i.kind) + '</span></span></li>';
       }).join('') +
-      '<li>' + P.mono('yo', 'md') + '<span><b>Declarado por vos</b><span>Datos que informaste en tu perfil</span></span></li></ul>' +
+      (declared ? '<li>' + P.mono('yo', 'md') + '<span><b>Declarado por vos</b><span>Datos que informaste vos</span></span></li>' : '') + '</ul>' +
       '</section>' +
-      '<p class="side-note">' + ic('info', 18) + '<span>El portal organiza tu información pero no reemplaza la consulta. Si ves un dato incorrecto, avisale a la institución que lo registró.</span></p>' +
+      '<p class="side-note">' + ic('info', 18) + '<span>El portal organiza tu información pero no reemplaza la consulta.' + (sources.length ? ' Si un dato que registró una institución está mal, avisale a esa institución.' : '') + '</span></p>' +
       '</aside></div>'
     );
   }
@@ -138,7 +145,7 @@
           '<div class="info-top"><h2 class="info-name">' + P.esc(c.name) + '</h2>' + P.badge('neutral', c.category) + '</div>' +
           '<dl class="facts">' + (c.since ? '<div><dt>Diagnosticado</dt><dd class="num">' + c.since + '</dd></div>' : '') +
           '<div><dt>Observaciones</dt><dd>' + P.esc(c.note) + '</dd></div></dl>' +
-          (related.length ? '<p class="related">Documentación asociada: ' + related.map((s) => '<a class="link" href="#/estudios/' + s.id + '">' + ic('file', 16) + P.esc(s.name) + ', <span class="num">' + P.fmt(s.date) + '</span></a>').join('') + '</p>' : '') +
+          (related.length ? '<p class="related">Documentación asociada: ' + related.map((s) => '<a class="link" href="#/estudios/' + s.id + '">' + ic('file', 16) + P.esc(P.studyName(s)) + ', <span class="num">' + P.fmt(s.date) + '</span></a>').join('') + '</p>' : '') +
           P.prov(c.inst, c.date) +
           '</div></li>'
         );
@@ -190,15 +197,15 @@
   const est = (P.ui.est = P.ui.est || { q: '', type: 'todos', year: 'todos', inst: 'todas', sort: 'desc' });
 
   function filterStudies() {
-    const q = est.q.trim().toLowerCase();
+    const q = P.fold(est.q.trim());
     let list = P.studies().filter((s) =>
       (est.type === 'todos' || s.type === est.type) &&
       (est.year === 'todos' || (s.date || '').slice(0, 4) === est.year) &&
       (est.inst === 'todas' || s.inst === est.inst) &&
-      (!q || (s.name + ' ' + P.inst(s.inst).name).toLowerCase().includes(q))
+      (!q || P.fold(s.name + ' ' + P.studyName(s) + ' ' + P.inst(s.inst).name).includes(q))
     );
     if (est.sort === 'asc') list = list.reverse();
-    if (est.sort === 'az') list = list.sort((a, b) => a.name.localeCompare(b.name, 'es'));
+    if (est.sort === 'az') list = list.sort((a, b) => P.studyName(a).localeCompare(P.studyName(b), 'es'));
     return list;
   }
 
@@ -250,7 +257,7 @@
       '<details id="' + id + '" class="disclosure study-archive"><summary><span class="disc-t">' + title + ' <span class="num disc-n">' + list.length + '</span></span>' + ic('chevron-down', 20, 'disc-chev') + '</summary>' +
       '<div class="arch-intro"><p>' + intro + '</p>' + tools + '</div><ul class="study-list">' + list.map(row).join('') + '</ul></details>';
     const description = s => '<div class="arch-study">' + P.typeTile(s.type) +
-      '<div class="arch-t"><a class="link" href="#/estudios/' + P.esc(s.id) + '">' + P.esc(s.name) + '</a>' +
+      '<div class="arch-t"><a class="link" href="#/estudios/' + P.esc(s.id) + '">' + P.esc(P.studyName(s)) + '</a>' +
       '<p class="muted">' + P.esc(P.inst(s.inst).name) + ' · <span class="num">' + P.esc(s.date ? P.fmt(s.date) : 'Sin fecha') + '</span></p></div></div>';
     const visibility = (s, hidden, style) => '<button type="button" class="' + style + '" data-action="cloud-visibility" data-id="' + P.esc(s.file.catalogId) + '" data-hidden="' + hidden + '">' + (hidden ? 'Ocultar de mi biblioteca' : 'Volver a mostrar') + '</button>';
     const unavailable = P.unavailableStudies();
@@ -260,7 +267,7 @@
     const searchHelp = unavailable.some(canSearchInstitution) ? ' También podés volver a buscarlos en su institución cuando esté indicado.' : '';
     const check = '<button type="button" class="btn btn-secondary btn-sm" data-action="cloud-sync" data-check-availability' + (P.cloudSyncBusy ? ' disabled' : '') + '>' + ic('retry', 18) + 'Comprobar disponibilidad</button><span class="sr-only" role="status" data-availability-progress></span>';
     const unavailableRow = s => '<li>' + description(s) + '<div class="arch-status">' + P.badge('warning', availabilityLabel(s), 'alert') + '</div>' +
-      '<div class="arch-actions">' + institutionSearch(s) + '<details class="arch-options"><summary class="icon-btn" aria-label="Más opciones para ' + P.esc(s.name) + '"><span aria-hidden="true">⋯</span></summary>' +
+      '<div class="arch-actions">' + institutionSearch(s) + '<details class="arch-options"><summary class="icon-btn" aria-label="Más opciones para ' + P.esc(P.studyName(s)) + '"><span aria-hidden="true">⋯</span></summary>' +
       '<div class="arch-option-list" role="group" aria-label="Acciones del estudio">' + driveTrashLink(s) +
       '<button type="button" class="link" data-action="availability-help" data-study="' + P.esc(s.id) + '">¿Por qué no está disponible?</button>' +
       visibility(s, true, 'link') + '</div></details></div></li>';
@@ -359,7 +366,7 @@
       main += '<section class="card card-pending"><h2 class="card-title">' + availabilityLabel(s) + '</h2><p>' + availabilityHelp(s) + '</p><div class="btn-row mt-4">' + institutionSearch(s) + driveTrashLink(s) + '</div></section>';
     } else if (!available) {
       main += '<section class="card card-pending"><div class="pending-row">' + ic('clock', 24) + '<div><h2 class="card-title">El resultado todavía no está listo</h2>' +
-        '<p>' + inst.name + ' está procesando este estudio. Cuando esté disponible lo vas a ver acá y en Documentos.</p>' +
+        '<p>' + inst.name + ' está procesando este estudio. Cuando esté disponible lo vas a ver acá.</p>' +
         '<p class="muted mt-2">Fecha estimada: <b class="num">' + P.fmt(s.expected) + '</b></p></div></div></section>';
     } else if (s.file && s.file.storageBackend === 'google_drive') {
       main += '<section class="card"><h2 class="card-title">Original guardado en tu Google Drive</h2><p>' + (isDicomZip ? 'ZIP DICOM original. Este Portal no tiene visor DICOM.' : 'PDF original, sin interpretaciones ni conversiones.') + '</p><div class="btn-row mt-4"><button class="btn btn-primary" data-action="doc-view" data-id="doc-' + s.id + '">' + ic(isDicomZip ? 'external' : 'eye', 18) + (isDicomZip ? 'Abrir en Drive' : 'Ver PDF en el Portal') + '</button></div>' +
@@ -410,7 +417,6 @@
             '<p class="file-meta">' + ic('file', 18) + '<span>' + P.fileMeta(s) + '</span></p>' +
             '<p class="muted">El Portal conserva el ZIP original y no interpreta ni muestra sus imágenes.</p><p class="muted">' + (s.file && s.file.storageBackend === 'google_drive' ? 'Guardado en tu Google Drive, disponible para esta cuenta desde otros dispositivos.' : 'Guardado en este navegador y dispositivo. No se sincroniza con otros equipos. Si borrás los datos del navegador, este archivo se elimina.') + '</p></section>'
           : '<section class="card doc-card" aria-labelledby="h-doc">' + cardHead('Documento original', null, 'h-doc') +
-          '<button type="button" class="doc-preview" data-action="doc-view" data-id="' + doc.id + '" aria-label="Ver documento original">' + P.paper(doc, true) + '<span class="doc-preview-cta">' + ic('eye', 18) + 'Ver documento</span></button>' +
           '<p class="file-meta">' + ic('file', 18) + '<span>' + P.fileMeta(s) + '</span></p>' +
           '<div class="btn-row"><button type="button" class="btn btn-secondary" data-action="doc-view" data-id="' + doc.id + '">' + ic('eye', 18) + 'Ver documento</button>' +
           '<button type="button" class="btn btn-secondary" data-action="doc-download" data-id="' + doc.id + '">' + ic('download', 18) + 'Descargar</button></div></section>'
@@ -426,10 +432,10 @@
         : '');
 
     const html =
-      '<nav class="crumbs" aria-label="Ruta"><a href="#/estudios">Estudios</a>' + ic('chevron-right', 16) + '<span aria-current="page">' + P.esc(s.name) + '</span></nav>' +
+      '<nav class="crumbs" aria-label="Ruta"><a href="#/estudios">Estudios</a>' + ic('chevron-right', 16) + '<span aria-current="page">' + P.esc(P.studyName(s)) + '</span></nav>' +
       '<header class="detail-head">' +
       '<div class="detail-title">' + P.typeTile(s.type, 'lg') +
-      '<div><h1 class="page-title" tabindex="-1">' + P.esc(s.name) + '</h1>' +
+      '<div><h1 class="page-title" tabindex="-1">' + P.esc(P.studyName(s)) + '</h1>' +
       '<p class="detail-meta"><span>' + t.label + '</span><span>' + ic('calendar', 18) + P.fmtLong(s.date) + '</span>' + P.instBadge(s.inst) + P.studyStatus(s, true) + '</p>' +
       (s.studyType ? '<p class="muted">' + P.esc(s.studyType) + ' · Documento PDF original</p>' : '') + '</div></div>' +
       (available
@@ -440,7 +446,7 @@
       '</header>' +
       '<div class="detail-grid"><div class="detail-main">' + main + '</div><aside class="detail-side">' + side + '</aside></div>';
 
-    return { title: s.name + ' · Estudios', html };
+    return { title: P.studyName(s) + ' · Estudios', html };
   };
 
   function accessRow(sh) {
@@ -449,7 +455,7 @@
     return (
       '<li class="access">' +
       '<span class="access-icon" aria-hidden="true">' + ic('link', 18) + '</span>' +
-      '<div class="access-main"><p class="access-name">' + P.esc(sh.recipient || 'Enlace sin nombre') + (s ? ' <span class="muted">· ' + P.esc(s.name) + '</span>' : '') + '</p>' +
+      '<div class="access-main"><p class="access-name">' + P.esc(sh.recipient || 'Enlace sin nombre') + (s ? ' <span class="muted">· ' + P.esc(P.studyName(s)) + '</span>' : '') + '</p>' +
       '<p class="access-sub">' + (st === 'activo' ? 'Vence el <span class="num">' + P.fmtDateTime(sh.expires) + '</span> (' + P.fromNow(sh.expires) + ')' : st === 'revocado' ? 'Revocado' : 'Venció el <span class="num">' + P.fmt(sh.expires) + '</span>') + '</p></div>' +
       (st === 'activo'
         ? P.badge('success', 'Activo', 'check') + '<button type="button" class="btn btn-danger-ghost btn-sm" data-action="revoke" data-id="' + sh.id + '">Revocar</button>'
@@ -531,7 +537,7 @@
 
   function events() {
     const ev = [];
-    P.studyHistory().forEach((s) => ev.push({ date: s.date, kind: 'estudio', icon: P.TYPES[s.type].icon, title: s.name, sub: P.TYPES[s.type].label, inst: s.inst, href: '#/estudios/' + s.id, tag: s.hidden ? 'Oculto de biblioteca' : s.remoteStatus === 'remote_missing' ? 'No disponible en Drive' : s.status === 'pendiente' ? 'Resultado pendiente' : '' }));
+    P.studyHistory().forEach((s) => ev.push({ date: s.date, kind: 'estudio', icon: P.TYPES[s.type].icon, title: P.studyName(s), sub: P.TYPES[s.type].label, inst: s.inst, href: '#/estudios/' + s.id, tag: s.hidden ? 'Oculto de biblioteca' : s.remoteStatus === 'remote_missing' ? 'No disponible en Drive' : s.status === 'pendiente' ? 'Resultado pendiente' : '' }));
     P.db.meds.forEach((m) => {
       ev.push({ date: m.start, kind: 'medicacion', icon: 'pill', title: 'Nueva medicación registrada', sub: m.name + ' ' + m.dose + ' · ' + m.how, inst: m.inst, href: '#/salud/medicacion' });
       if (m.end) ev.push({ date: m.end, kind: 'medicacion', icon: 'pill', title: 'Medicación finalizada', sub: m.name + ' ' + m.dose, inst: m.inst, href: '#/salud/medicacion' });
@@ -540,14 +546,16 @@
     P.db.allergies.forEach((a) => ev.push({ date: a.date, kind: 'otros', icon: 'alert', title: 'Alergia registrada', sub: a.name, inst: a.inst, href: '#/salud/alergias' }));
     P.db.conditions.filter((c) => c.inst !== 'yo').forEach((c) => ev.push({ date: c.date, kind: 'otros', icon: 'clipboard', title: 'Antecedente registrado', sub: c.name, inst: c.inst, href: '#/salud/antecedentes' }));
     P.db.documents.filter((d) => d.kind !== 'otros').forEach((d) => ev.push({ date: d.date, kind: 'documento', icon: 'file', title: d.title, sub: P.DOC_KINDS[d.kind], inst: d.inst, docId: d.id }));
-    P.db.imports.forEach((im) => ev.push({ date: im.date, kind: 'estudio', icon: 'import', title: 'Trajiste ' + P.plural(im.count, 'estudio', 'estudios'), sub: 'Desde «Traer mis estudios»', inst: im.inst, href: '#/estudios', highlight: true, order: 1 }));
+    const byDay = {};
+    P.db.imports.forEach((im) => { const k = (im.date || '').slice(0, 10) + '|' + im.inst; (byDay[k] = byDay[k] || { date: (im.date || '').slice(0, 10), inst: im.inst, count: 0 }).count += im.count || 0; });
+    Object.values(byDay).forEach((im) => ev.push({ date: im.date, kind: 'actividad', icon: 'import', title: 'Trajiste ' + P.plural(im.count, 'estudio', 'estudios'), sub: 'Con «Traer mis estudios»', inst: im.inst, href: '#/estudios', order: 1 }));
     return ev.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : (b.order || 0) - (a.order || 0)));
   }
 
   function timelineHTML() {
-    const kinds = { todo: null, estudio: ['estudio'], medicacion: ['medicacion'], vacuna: ['vacuna'], documento: ['documento'], otros: ['otros'] };
-    const list = events().filter((e) => !kinds[hist.kind] || kinds[hist.kind].includes(e.kind));
-    if (!list.length) return P.empty({ icon: 'history', title: 'No hay eventos para mostrar', text: 'Probá con otra categoría.', action: '<button class="btn btn-secondary" type="button" data-action="hist-kind" data-value="todo">Ver todo</button>' });
+    const kinds = { todo: ['estudio', 'medicacion', 'vacuna', 'documento', 'otros'], estudio: ['estudio'], medicacion: ['medicacion'], vacuna: ['vacuna'], documento: ['documento'], otros: ['otros'], actividad: ['actividad'] };
+    const list = events().filter((e) => (kinds[hist.kind] || kinds.todo).includes(e.kind));
+    if (!list.length) return P.empty({ icon: 'history', title: 'Todavía no hay eventos', text: hist.kind === 'todo' ? 'Cuando traigas estudios, los vas a ver acá ordenados por fecha.' : 'Probá con otra categoría.', action: '<button class="btn btn-secondary" type="button" data-action="hist-kind" data-value="todo">Ver todo</button>' });
     const groups = [];
     list.forEach((e) => {
       const key = !e.date ? 'sin-fecha' : e.date < '2025-01-01' ? 'antes' : e.date.slice(0, 7);
@@ -572,13 +580,19 @@
   }
 
   S.historial = function () {
-    const chips = [['todo', 'Todo'], ['estudio', 'Estudios'], ['medicacion', 'Medicación'], ['vacuna', 'Vacunas'], ['documento', 'Documentos'], ['otros', 'Alergias y antecedentes']];
+    const ev = events();
+    const has = (k) => ev.some((e) => e.kind === k);
+    const health = ['estudio', 'medicacion', 'vacuna', 'documento', 'otros'].filter(has);
+    // Solo mostramos filtros con contenido; con una sola categoría de salud, «Todo» alcanza.
+    const chips = [['todo', 'Tu salud']].concat(health.length > 1 ? [['estudio', 'Estudios'], ['medicacion', 'Medicación'], ['vacuna', 'Vacunas'], ['documento', 'Documentos'], ['otros', 'Alergias y antecedentes']].filter((c) => has(c[0])) : []).concat(has('actividad') ? [['actividad', 'Lo que trajiste']] : []);
+    if (!chips.some((c) => c[0] === hist.kind)) hist.kind = 'todo';
     return {
       title: 'Historial',
       html:
         pageHead('Historial', 'Todo lo que pasó con tu salud, en orden y con su origen.') +
+        (chips.length > 1 ? 
         '<div class="chips" role="group" aria-label="Filtrar historial">' + chips.map((c) =>
-          '<button type="button" class="chip" data-action="hist-kind" data-value="' + c[0] + '" aria-pressed="' + (hist.kind === c[0]) + '">' + c[1] + '</button>').join('') + '</div>' +
+          '<button type="button" class="chip" data-action="hist-kind" data-value="' + c[0] + '" aria-pressed="' + (hist.kind === c[0]) + '">' + c[1] + '</button>').join('') + '</div>' : '') +
         '<div id="tl-root" class="tl-root">' + timelineHTML() + '</div>',
       skeleton: 'list',
     };
@@ -592,91 +606,67 @@
   /* =====================================================================
      DOCUMENTOS
      ===================================================================== */
-  const dst = (P.ui.docs = P.ui.docs || { q: '', kind: 'todos', inst: 'todas', sort: 'desc', mine: false });
+  /* Documentos reúne lo que no es un estudio (recetas, indicaciones, certificados).
+     Los resultados e informes viven solo en Estudios, para que nada aparezca dos veces. */
+  const dst = (P.ui.docs = P.ui.docs || { q: '', kind: 'todos' });
+  const DOC_ICON = { receta: 'pill', indicaciones: 'clipboard', otros: 'file', resultado: 'file', informe: 'file' };
 
   function filterDocs() {
-    const q = dst.q.trim().toLowerCase();
-    let list = P.documents().filter((d) =>
+    const q = P.fold(dst.q.trim());
+    return P.ownDocuments().filter((d) =>
       (dst.kind === 'todos' || d.kind === dst.kind) &&
-      (dst.inst === 'todas' || d.inst === dst.inst) &&
-      (!dst.mine || d.imported) &&
-      (!q || (d.title + ' ' + P.inst(d.inst).name + ' ' + P.DOC_KINDS[d.kind]).toLowerCase().includes(q))
+      (!q || P.fold(d.title + ' ' + P.inst(d.inst).name + ' ' + P.DOC_KINDS[d.kind]).includes(q))
     );
-    if (dst.sort === 'asc') list = list.reverse();
-    return list;
   }
 
   function docsResults() {
-    if (!P.documents().length) {
-      return P.empty({ icon: 'file', title: 'Todavía no hay documentos', text: 'Cuando traigas estudios o tus instituciones envíen informes y recetas, los vas a encontrar acá.', action: '<a class="btn btn-accent" href="#/traer">' + ic('import', 20) + 'Traer mis estudios</a>' });
+    if (!P.ownDocuments().length) {
+      return P.empty({
+        icon: 'file',
+        title: 'Todavía no tenés recetas ni indicaciones',
+        text: 'Cuando una institución te envíe una receta, una indicación o un certificado, lo vas a encontrar acá. Tus resultados e informes están en Estudios.',
+        action: '<a class="btn btn-secondary" href="#/estudios">' + ic('flask', 20) + 'Ir a Estudios</a>',
+      });
     }
     const list = filterDocs();
     if (!list.length) {
-      return P.empty({ icon: 'search', title: 'No encontramos documentos', text: 'Probá con otra búsqueda o quitá algún filtro.', action: '<button class="btn btn-secondary" type="button" data-action="docs-clear">' + ic('rotate-ccw', 18) + 'Limpiar filtros</button>' });
+      return P.empty({ icon: 'search', title: 'No encontramos documentos', text: 'Probá con otra palabra o elegí «Todos».', action: '<button class="btn btn-secondary" type="button" data-action="docs-clear">' + ic('rotate-ccw', 18) + 'Ver todos</button>' });
     }
-    const view = P.db.docView;
-    const count = '<p class="result-count" role="status">' + P.plural(list.length, 'documento', 'documentos') + '</p>';
-    if (view === 'list') {
-      return count + '<ul class="list doc-rows">' + list.map((d) =>
-        '<li><button type="button" class="doc-row" data-action="doc-view" data-id="' + d.id + '">' +
-        '<span class="ty ty-doc" aria-hidden="true">' + ic('file', 22) + '</span>' +
-        '<span class="study-main"><span class="study-name">' + P.esc(d.title) + '</span><span class="study-meta">' + P.DOC_KINDS[d.kind] + ' · ' + P.fileMeta(d) + '</span>' +
+    return '<p class="result-count" role="status">' + P.plural(list.length, 'documento', 'documentos') + '</p>' +
+      '<ul class="list doc-rows">' + list.map((d) =>
+        '<li><button type="button" class="doc-row" data-action="doc-view" data-id="' + P.esc(d.id) + '">' +
+        '<span class="ty ty-doc" aria-hidden="true">' + ic(DOC_ICON[d.kind] || 'file', 22) + '</span>' +
+        '<span class="study-main"><span class="study-name">' + P.esc(d.title) + '</span><span class="study-meta">' + P.DOC_KINDS[d.kind] + '</span>' +
         '<span class="study-meta-m">' + P.esc(P.inst(d.inst).name) + ' · <span class="num">' + P.fmt(d.date) + '</span></span></span>' +
         '<span class="study-inst">' + P.instBadge(d.inst) + '</span><span class="study-date num">' + P.fmt(d.date) + '</span>' +
-        '<span class="study-status">' + (d.imported ? P.badge('new', 'Traído por vos') : '') + '</span>' + ic('eye', 20, 'chev') + '</button></li>'
+        '<span class="study-status"></span>' + ic('chevron-right', 20, 'chev') + '</button></li>'
       ).join('') + '</ul>';
-    }
-    return count + '<ul class="doc-grid">' + list.map((d) =>
-      '<li><button type="button" class="doc-card-g" data-action="doc-view" data-id="' + d.id + '">' +
-      '<span class="doc-thumb">' + P.paper(d) + '</span>' +
-      '<span class="doc-body"><span class="doc-kind">' + P.DOC_KINDS[d.kind] + (d.imported ? ' · Traído por vos' : '') + '</span>' +
-      '<span class="doc-title">' + P.esc(d.title) + '</span>' +
-      '<span class="doc-foot">' + P.instBadge(d.inst) + '<span class="num">' + P.fmt(d.date) + '</span></span></span></button></li>'
-    ).join('') + '</ul>';
   }
 
   S.documentos = function () {
-    const all = P.documents();
-    const insts = Array.from(new Set(all.map((d) => d.inst)));
-    const kinds = [['todos', 'Todos'], ['resultado', 'Resultados'], ['informe', 'Informes'], ['receta', 'Recetas'], ['indicaciones', 'Indicaciones'], ['otros', 'Otros']];
-    const hasImported = all.some((d) => d.imported);
+    const all = P.ownDocuments();
+    const kinds = ['receta', 'indicaciones', 'otros'].filter((k) => all.some((d) => d.kind === k));
     const html =
-      pageHead('Documentos', 'Resultados, informes, recetas e indicaciones. Siempre con la institución que los emitió.') +
-      (all.length
-        ? '<div class="toolbar">' +
-          '<label class="search"><span class="sr-only">Buscar documentos</span>' + ic('search', 20) +
-          '<input type="search" data-input="docs-q" value="' + P.esc(dst.q) + '" placeholder="Buscar documentos" autocomplete="off"></label>' +
-          '<div class="selects">' +
-          '<label class="select"><span class="select-l">Institución</span><select data-change="docs-inst">' + option('todas', 'Todas', dst.inst) + insts.map((i) => option(i, P.inst(i).name, dst.inst)).join('') + '</select></label>' +
-          '<label class="select"><span class="select-l">Orden</span><select data-change="docs-sort">' + option('desc', 'Más recientes', dst.sort) + option('asc', 'Más antiguos', dst.sort) + '</select></label>' +
-          '<div class="seg" role="group" aria-label="Vista">' +
-          '<button type="button" class="seg-btn" data-action="docs-view" data-value="grid" aria-pressed="' + (P.db.docView === 'grid') + '">' + ic('grid', 18) + '<span class="sr-only">Vista en tarjetas</span></button>' +
-          '<button type="button" class="seg-btn" data-action="docs-view" data-value="list" aria-pressed="' + (P.db.docView === 'list') + '">' + ic('list', 18) + '<span class="sr-only">Vista en lista</span></button>' +
-          '</div></div></div>' +
-          '<div class="chips" role="group" aria-label="Tipo de documento">' + kinds.map((k) =>
-            '<button type="button" class="chip" data-action="docs-kind" data-value="' + k[0] + '" aria-pressed="' + (dst.kind === k[0]) + '">' + k[1] + '</button>').join('') +
-          (hasImported ? '<button type="button" class="chip chip-toggle" data-action="docs-mine" aria-pressed="' + dst.mine + '">' + ic('import', 16) + 'Traídos por vos</button>' : '') +
-          '</div>'
+      pageHead('Documentos', 'Recetas, indicaciones y certificados, con la institución que los emitió.') +
+      (all.length > 8
+        ? '<div class="toolbar"><label class="search"><span class="sr-only">Buscar documentos</span>' + ic('search', 20) +
+          '<input type="search" data-input="docs-q" value="' + P.esc(dst.q) + '" placeholder="Buscar documentos" autocomplete="off"></label></div>'
+        : '') +
+      (kinds.length > 1
+        ? '<div class="chips" role="group" aria-label="Tipo de documento">' + [['todos', 'Todos']].concat(kinds.map((k) => [k, P.DOC_KINDS[k]])).map((k) =>
+            '<button type="button" class="chip" data-action="docs-kind" data-value="' + k[0] + '" aria-pressed="' + (dst.kind === k[0]) + '">' + k[1] + '</button>').join('') + '</div>'
         : '') +
       '<div id="docs-results">' + docsResults() + '</div>';
-    return { title: 'Documentos', html, skeleton: 'grid' };
+    return { title: 'Documentos', html, skeleton: 'list' };
   };
   const refreshDocs = () => { const el = document.getElementById('docs-results'); if (el) el.innerHTML = docsResults(); };
   IN['docs-q'] = (el) => { dst.q = el.value; refreshDocs(); };
-  CH['docs-inst'] = (el) => { dst.inst = el.value; refreshDocs(); };
-  CH['docs-sort'] = (el) => { dst.sort = el.value; refreshDocs(); };
   A['docs-kind'] = (el) => {
     dst.kind = el.dataset.value;
     document.querySelectorAll('[data-action="docs-kind"]').forEach((b) => b.setAttribute('aria-pressed', b === el));
     refreshDocs();
   };
-  A['docs-mine'] = (el) => { dst.mine = !dst.mine; el.setAttribute('aria-pressed', dst.mine); refreshDocs(); };
-  A['docs-view'] = (el) => {
-    P.db.docView = el.dataset.value; P.save();
-    document.querySelectorAll('[data-action="docs-view"]').forEach((b) => b.setAttribute('aria-pressed', b === el));
-    refreshDocs();
-  };
-  A['docs-clear'] = () => { Object.assign(dst, { q: '', kind: 'todos', inst: 'todas', sort: 'desc', mine: false }); P.rerender(); };
+  A['docs-clear'] = () => { Object.assign(dst, { q: '', kind: 'todos' }); P.rerender(); };
 
   /* =====================================================================
      PERFIL

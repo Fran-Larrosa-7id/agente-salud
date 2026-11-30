@@ -32,7 +32,7 @@
       h.setTitle('Compartir estudio');
       h.setBody(
         '<form id="share-form" class="share-form" novalidate>' +
-        '<div class="share-study">' + P.typeTile(s.type) + '<div><p class="share-name">' + P.esc(s.name) + '</p><p class="muted"><span class="num">' + P.fmt(s.date) + '</span> · ' + inst.name + '</p></div></div>' +
+        '<div class="share-study">' + P.typeTile(s.type) + '<div><p class="share-name">' + P.esc(P.studyName(s)) + '</p><p class="muted"><span class="num">' + P.fmt(s.date) + '</span> · ' + inst.name + '</p></div></div>' +
         '<fieldset class="fs"><legend class="fs-l">¿Qué querés compartir?</legend>' +
         checkCard('estudio', 'Este estudio', s.results ? 'Resultados y datos del estudio' : 'Datos del estudio') +
         checkCard('documento', 'Documento original', 'PDF emitido por ' + inst.name) +
@@ -74,7 +74,7 @@
           code: code(),
         };
         P.db.shares.unshift(sh);
-        P.db.activity.unshift({ at: sh.created, text: 'Compartiste un estudio', sub: s.name + (sh.recipient ? ' · ' + sh.recipient : '') });
+        P.db.activity.unshift({ at: sh.created, text: 'Compartiste un estudio', sub: P.studyName(s) + (sh.recipient ? ' · ' + sh.recipient : '') });
         P.save();
         result(sh, d);
       });
@@ -115,7 +115,7 @@
         const ok = await P.confirm({ title: '¿Revocar este acceso?', text: 'El enlace dejará de funcionar de inmediato.', confirmLabel: 'Revocar acceso', tone: 'danger' });
         if (!ok) return;
         sh.revoked = true;
-        P.db.activity.unshift({ at: P.toISO(P.TODAY), text: 'Revocaste un acceso compartido', sub: sh.recipient || s.name });
+        P.db.activity.unshift({ at: P.toISO(P.TODAY), text: 'Revocaste un acceso compartido', sub: sh.recipient || P.studyName(s) });
         P.save();
         h.close();
         P.toast('Acceso revocado. El enlace ya no funciona.');

@@ -85,7 +85,7 @@
       .filter((s) => s.status === 'disponible')
       .map((s) => ({
         id: 'doc-' + s.id,
-        title: s.name,
+        title: P.studyName(s),
         kind: s.type === 'laboratorio' ? 'resultado' : 'informe',
         date: s.reportDate || s.date,
         inst: s.inst,
@@ -100,6 +100,8 @@
     return fromStudies.concat(own).sort(byDateDesc);
   };
   P.doc = (id) => P.documents().find((d) => d.id === id);
+  /* Documentos que no son estudios (recetas, indicaciones, certificados). */
+  P.ownDocuments = () => P.db.documents.slice().sort(byDateDesc);
 
   /* Instituciones que aportan datos al historial (orden por cantidad de datos). */
   P.sourceInstitutions = () => {

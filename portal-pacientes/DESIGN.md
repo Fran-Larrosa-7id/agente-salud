@@ -89,7 +89,7 @@ Las acciones se conectan por `data-action` con delegación de eventos. Los compo
 - **`P.art.empty(icon)`:** dos hojas y un badge con ícono. Se anima una sola vez al aparecer.
 - **Miniatura de imágenes (`P.paper`):** una hoja de informe con un abanico de ecografía (`svg.paper-plate`). Reemplaza las miniaturas borrosas.
 - La paleta de las ilustraciones sale solo de los tokens: navy, teal, mint y `--line`. Los trazos son de 1.5 a 2px.
-- `acceso-fondo.webp` (en `css/img/`) es el fondo de la pantalla de acceso. Es el único recurso raster de la UI y se copia a la imagen Docker junto con `css/`.
+- `acceso-ventana.jpg` (en `css/img/`) es la foto de la pantalla de acceso: una paciente con el celular junto a la ventana. En escritorio ocupa toda la banda y la cortina clara de la izquierda deja lugar al texto; en celular va arriba y el texto debajo. Es el único recurso raster de la UI y se copia a la imagen Docker junto con `css/`. Antes de publicar hay que confirmar la licencia de la foto.
 
 ## Movimiento
 

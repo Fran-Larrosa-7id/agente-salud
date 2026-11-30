@@ -458,46 +458,46 @@
   width: 100%; max-width: 680px; margin: 0 auto;
   padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right));
 }
-/* Celular y tablet: fondo propio, liviano (sin imagen). Dos manchas de luz que se desplazan muy
-   lento y cruces chicas junto al logo, lejos del texto. En escritorio se reemplaza por la ilustración. */
-.auth-band {
-  position: relative; isolation: isolate; overflow-x: clip;
-  background: linear-gradient(180deg, rgba(247, 249, 252, 0) 62%, var(--bg) 100%), linear-gradient(168deg, #e2f0f9 0%, #e7f5f2 52%, #eef6f8 100%);
+/* Banda de acceso: foto de una paciente junto a la ventana. En celular va arriba y el texto debajo;
+   en escritorio ocupa toda la banda y la cortina clara de la izquierda deja lugar al texto. */
+.auth-band { position: relative; isolation: isolate; background: #faf7f3; }
+.auth-photo { position: relative; height: 320px; overflow: hidden; }
+.auth-photo img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 78% 20%; animation: auth-settle 1600ms var(--ease-out) both; }
+.auth-photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(250, 247, 243, 0) 60%, #faf7f3 100%); }
+@keyframes auth-settle { from { transform: scale(1.03); } }
+.auth-band > .auth-top { position: absolute; top: 0; left: 0; right: 0; z-index: 2; }
+.auth-band .auth-logo { display: inline-flex; min-height: 0; padding: 6px 14px 6px 6px; background: rgba(255, 255, 255, 0.92); border-radius: 14px; }
+.auth-band .auth-logo .brand-sub { display: none; }
+/* Aviso de ejemplo: lo que la persona va a ver cuando traiga un estudio. */
+.auth-toast {
+  position: absolute; z-index: 2; top: 232px; right: max(16px, env(safe-area-inset-right)); display: flex; align-items: center; gap: 12px;
+  padding: 10px 16px 10px 10px; background: #fff; border-radius: 16px; box-shadow: 0 2px 4px rgba(16, 42, 67, 0.08), 0 24px 48px -16px rgba(16, 42, 67, 0.35);
+  animation: auth-toast-in 900ms var(--ease-drawer) 700ms both;
 }
-.auth-band::before, .auth-band::after { content: ""; position: absolute; z-index: -1; border-radius: 50%; pointer-events: none; }
-.auth-band::before {
-  width: 360px; height: 360px; top: -150px; right: -130px;
-  background: radial-gradient(circle, rgba(15, 139, 141, 0.2) 0%, rgba(15, 139, 141, 0) 68%);
-  animation: band-drift-a 16s ease-in-out infinite alternate;
-}
-.auth-band::after {
-  width: 420px; height: 420px; top: -60px; left: -230px;
-  background: radial-gradient(circle, rgba(52, 120, 246, 0.12) 0%, rgba(52, 120, 246, 0) 68%);
-  animation: band-drift-b 20s ease-in-out infinite alternate;
-}
-@keyframes band-drift-a { to { transform: translate(-40px, 36px) scale(1.08); } }
-@keyframes band-drift-b { to { transform: translate(48px, -30px) scale(1.1); } }
-.auth-deco { position: absolute; z-index: -1; top: max(10px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); width: 132px; height: 76px; pointer-events: none; }
-.auth-deco * { transform-box: fill-box; transform-origin: center; }
-.deco-a { animation: ill-float 5s ease-in-out infinite; }
-.deco-b { animation: ill-float 6s ease-in-out -2s infinite; }
-.deco-c { animation: ill-float 7s ease-in-out -4s infinite; }
+.auth-toast b { display: block; font-size: 0.9375rem; color: var(--navy); line-height: 1.3; }
+.auth-toast b + span { display: block; font-size: 0.8125rem; color: var(--text-muted); }
+.auth-toast-ok { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--success); color: #fff; flex-shrink: 0; }
+@keyframes auth-toast-in { from { opacity: 0; transform: translateY(16px); } }
 @media (prefers-reduced-motion: reduce) {
-  .auth-band::before, .auth-band::after, .auth-deco * { animation: none !important; }
+  .auth-photo img, .auth-toast { animation: none; }
 }
 .auth-top { padding-top: max(16px, env(safe-area-inset-top)); }
 .auth-logo { display: flex; align-items: center; gap: 12px; min-height: 56px; color: var(--navy); }
 .auth-logo > span { display: flex; flex-direction: column; line-height: 1.25; }
 .auth-logo .brand-name { font-weight: 700; font-size: 1.0625rem; }
 .auth-logo .brand-sub { color: var(--text-muted); font-size: 0.9375rem; }
-.auth-main { padding: 16px 0 32px; }
+.auth-main { padding: 4px 0 40px; }
 .auth-hero-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
 
 .auth-h {
-  font-size: clamp(1.75rem, 1.3rem + 2vw, 2.75rem); line-height: 1.15; font-weight: 700; letter-spacing: -0.022em;
-  color: var(--navy); max-width: 18ch; text-wrap: balance;
+  font-size: clamp(2.125rem, 1.4rem + 3vw, 4rem); line-height: 1.06; font-weight: 700; letter-spacing: -0.032em;
+  color: var(--navy); max-width: 14ch; text-wrap: balance;
 }
-.auth-lead { margin-top: 12px; max-width: 52ch; font-size: 1.0625rem; line-height: 1.55; color: #33415a; }
+.auth-lead { margin-top: 16px; max-width: 46ch; font-size: 1.0625rem; line-height: 1.6; color: #3f4b5f; }
+/* Tres pasos breves debajo del ingreso: qué va a pasar antes de tocar el botón. */
+.auth-quick { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 14px; }
+.auth-quick li { display: flex; align-items: center; gap: 14px; font-size: 1rem; font-weight: 500; color: var(--navy); }
+.auth-quick-n { display: grid; place-items: center; flex-shrink: 0; width: 30px; height: 30px; border-radius: 50%; background: var(--navy); color: #fff; font-size: 0.8125rem; font-weight: 700; }
 
 /* Tarjeta de acceso */
 .auth-card { padding: 24px 20px; background: var(--surface); border: 1px solid var(--border); border-radius: 20px; box-shadow: 0 18px 48px rgba(15, 42, 67, 0.12), 0 2px 6px rgba(15, 42, 67, 0.05); }
@@ -505,6 +505,9 @@
 .auth-text { margin-top: 8px; font-size: 1.0625rem; color: var(--text); }
 .auth-form { margin-top: 24px; }
 .auth-form .btn-block { margin-top: 8px; }
+/* En el ingreso con Google el acceso va directo sobre la banda, sin tarjeta. */
+.auth-card.auth-card-bare { padding: 0; background: none; border: 0; box-shadow: none; }
+.auth-card-bare .gbtn { margin-top: 0; }
 .auth-note { display: flex; gap: 8px; align-items: center; margin-top: 20px; padding: 12px 14px; border-radius: var(--r-md); background: var(--surface-alt); font-size: 1rem; color: var(--text-muted); }
 
 /* Botón de Google (tema claro de las pautas de marca: fondo blanco, borde #747775, texto #1F1F1F). */
@@ -643,18 +646,21 @@
 }
 @media (min-width: 1000px) {
   .auth-wrap { max-width: 1240px; padding-left: max(40px, env(safe-area-inset-left)); padding-right: max(40px, env(safe-area-inset-right)); }
-  /* La banda toma al menos la proporción de la imagen (1672×941) para mostrarla entera; si el contenido
-  necesita más alto, «cover» recorta solo el costado derecho, que está vacío. */
-  .auth-band {
-    display: flex; flex-direction: column; min-height: calc(100vw * 941 / 1672);
-    background: url("img/acceso-fondo.webp?v=2") left top / cover no-repeat, #e6f2f8;
-  }
-  .auth-band::before, .auth-band::after, .auth-deco { display: none; }
+  .auth-band { display: flex; flex-direction: column; min-height: max(680px, 100vh); background: #f4efe8; }
+  .auth-photo { position: absolute; inset: 0; z-index: -1; height: auto; }
+  .auth-photo img { object-position: 70% 30%; }
+  .auth-photo::after { background: linear-gradient(90deg, rgba(250, 247, 243, 0.95) 0%, rgba(250, 247, 243, 0.84) 34%, rgba(250, 247, 243, 0) 58%); }
+  .auth-band > .auth-top { position: relative; }
+  .auth-band .auth-logo { padding: 0; background: none; border-radius: 0; }
+  .auth-band .auth-logo .brand-sub { display: inline; }
+  .auth-toast { top: auto; bottom: 14%; right: 6%; padding: 14px 18px 14px 14px; }
   .auth-band .auth-main { flex: 1; display: flex; align-items: center; }
   .auth-top { padding-top: 24px; }
-  .auth-main { padding: 8px 0 88px; }
-  .auth-hero-grid { grid-template-columns: minmax(0, 1fr) minmax(440px, 500px); row-gap: 28px; }
-  .auth-hero, .auth-card { grid-column: 2; }
+  .auth-main { padding: 8px 0 48px; }
+  .auth-hero-grid { grid-template-columns: minmax(0, 540px); row-gap: 28px; }
+  .auth-card:not(.auth-card-bare) { max-width: 500px; }
+  .auth-card-bare .gbtn { max-width: 400px; }
+  .auth-quick { margin-top: 12px; }
   .auth-lead { font-size: 1.1875rem; margin-top: 14px; }
   .auth-more { gap: 64px; padding-top: 64px; padding-bottom: 72px; }
   .auth-inst-list { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }

@@ -62,8 +62,8 @@
     '<span><span class="brand-name">Portal de Pacientes</span><span class="brand-sub">Vertical Salud</span></span></div></div></header>';
   const foot = '<footer class="auth-foot"><div class="auth-wrap">Una solución de 7Ideas · Vertical Salud</div></footer>';
 
-  const hero = '<div class="auth-hero"><h1 class="auth-h" tabindex="-1">Tus estudios médicos, en un solo lugar.</h1>' +
-    '<p class="auth-lead">Consultá, organizá y guardá tus estudios de diferentes instituciones sin tener que ingresar a cada una por separado.</p></div>';
+  const hero = '<div class="auth-hero"><h1 class="auth-h" tabindex="-1">Tus resultados, sin salir a buscarlos.</h1>' +
+    '<p class="auth-lead">Traemos tus análisis y estudios de imágenes de cada institución y los guardamos en tu propio Google Drive. Todo en un solo lugar, cuando lo necesites.</p></div>';
 
   /* Ilustraciones vectoriales de «¿Cómo funciona?». Decorativas (aria-hidden): el texto del paso
      transmite la información. Las animaciones son de transform/opacity, se pausan fuera de pantalla
@@ -144,18 +144,18 @@
       .map(q => '<details class="faq-item"><summary><span>' + q[0] + '</span>' + ic('chevron-down', 20, 'faq-chev') + '</summary><p>' + q[1] + '</p></details>').join('') +
     '</div></section>';
 
-  // Cruces decorativas del fondo mobile (en escritorio se ocultan).
-  const deco = '<svg class="auth-deco" viewBox="0 0 132 76" aria-hidden="true" focusable="false">' +
-    '<path class="deco-a" d="M92 6h10a3 3 0 0 1 3 3v9h9a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3h-9v9a3 3 0 0 1-3 3H92a3 3 0 0 1-3-3v-9h-9a3 3 0 0 1-3-3V21a3 3 0 0 1 3-3h9V9a3 3 0 0 1 3-3z" fill="#0f8b8d" fill-opacity=".14"/>' +
-    '<path class="deco-b" d="M50 40h6a2 2 0 0 1 2 2v5h5a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-5v5a2 2 0 0 1-2 2h-6a2 2 0 0 1-2-2v-5h-5a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2h5v-5a2 2 0 0 1 2-2z" fill="#3478f6" fill-opacity=".12"/>' +
-    '<circle class="deco-c" cx="122" cy="62" r="5" fill="none" stroke="#0f8b8d" stroke-opacity=".3" stroke-width="2"/></svg>';
+  /* Foto de la banda de acceso (decorativa). El aviso de ejemplo muestra qué hace el producto. */
+  const photo = '<div class="auth-photo" aria-hidden="true"><img src="css/img/acceso-ventana.jpg?v=1" alt="" width="2048" height="1365" decoding="async" fetchpriority="high"></div>';
+  const toast = '<div class="auth-toast" aria-hidden="true"><span class="auth-toast-ok">' + ic('check', 18) + '</span><span><b>Tu ecografía ya está acá</b><span>RDC Chacabuco · Ejemplo</span></span></div>';
+  const quick = '<ol class="auth-quick">' + ['Entrás con tu cuenta de Google', 'Elegís tu laboratorio o centro de imágenes', 'Tus estudios quedan guardados y ordenados']
+    .map((t, i) => '<li><span class="auth-quick-n" aria-hidden="true">' + (i + 1) + '</span>' + t + '</li>').join('') + '</ol>';
 
   function layout(card, opts) {
     const o = opts || {};
     return (
-      '<div class="auth"><div class="auth-band">' + deco + brand +
+      '<div class="auth"><div class="auth-band">' + photo + (o.info ? toast : '') + brand +
       '<main class="auth-main" id="main" tabindex="-1"><div class="auth-wrap auth-hero-grid">' +
-      hero + '<section class="auth-card" aria-labelledby="access-h">' + card + '</section>' +
+      hero + '<section class="auth-card' + (o.bare ? ' auth-card-bare' : '') + '" aria-labelledby="access-h">' + card + '</section>' + (o.info ? quick : '') +
       '</div></main></div>' +
       '<div class="auth-wrap auth-more">' + (o.info ? steps : '') + institutions() + (o.info ? faq : '') + '</div>' +
       foot + '</div>'
@@ -185,14 +185,13 @@
         : (error ? notice(loginMessage(error)) : '') +
           '<a class="gbtn" href="/api/auth/google/start" data-google-start>' + googleG + '<span class="gbtn-label">Continuar con Google</span></a>' +
           '<p class="sr-only" id="gbtn-status" role="status" aria-live="polite"></p>' +
-          '<p class="auth-check">' + ic('check', 18) + '<span>No necesitás registrarte previamente en el Portal.</span></p>' +
+          '<p class="auth-check">' + ic('check', 18) + '<span>No necesitás registrarte. Si tenés Gmail, ya tenés cuenta.</span></p>' +
           '<details class="auth-noacc"><summary>¿No tenés una cuenta de Google?</summary><div class="auth-noacc-b">' +
           '<p>Podés crear una gratis en el sitio oficial de Google. Te sirve también para otros servicios, como Gmail, y podés usar el correo electrónico que ya tenés.</p>' +
           '<a class="link" href="' + SIGNUP_URL + '" target="_blank" rel="noopener noreferrer">Crear una cuenta de Google' + ic('external', 18) + '<span class="sr-only"> (se abre en otra pestaña)</span></a>' +
           (RESTRICTED_ACCOUNTS ? '<p class="auth-small">El Portal está en etapa de prueba: solo pueden ingresar las cuentas habilitadas. Si creás una cuenta nueva, pedí que la habiliten antes de ingresar.</p>' : '') +
           '</div></details>' + privacyTrigger;
-      return layout('<h2 class="auth-title" id="access-h">Accedé a tus estudios</h2>' +
-        '<p class="auth-text">Ingresá con tu cuenta de Google para comenzar. Si tenés Gmail, podés usar esa misma cuenta.</p>' + body, { info: true });
+      return layout('<h2 class="auth-title sr-only" id="access-h">Accedé a tus estudios</h2>' + body, { info: true, bare: true });
     }
     document.title = 'Ingresar · Portal de Pacientes';
     const connectionAlert = P.portalAuthUnavailable

@@ -229,6 +229,8 @@
         '<button type="button" data-sheet-logout>' + ic('logout', 22) + '<span>Cerrar sesión</span></button></nav>' +
         '<p class="side-endorse">Una solución de 7Ideas</p>',
     });
+    const here = location.hash.split('?')[0];
+    h.el.querySelectorAll('.sheet-nav a').forEach((link) => { if (link.getAttribute('href') === here) link.setAttribute('aria-current', 'page'); });
     h.el.querySelector('[data-sheet-logout]').addEventListener('click', () => { h.close(); P.actions.logout(); });
   };
 

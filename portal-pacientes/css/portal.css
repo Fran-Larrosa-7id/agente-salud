@@ -538,6 +538,20 @@ label:has(> input[type="checkbox"]) > input, label:has(> input[type="radio"]) > 
 .ov-sheet { align-items: flex-end; padding: 0; }
 .ov-sheet .ov-panel { max-width: none; border-radius: 20px 20px 0 0; transform: translateY(40px); padding-bottom: env(safe-area-inset-bottom); }
 .ov-sheet.is-open .ov-panel { transform: none; transition: opacity var(--t-slow) var(--ease-drawer), transform var(--t-slow) var(--ease-drawer); }
+/* Menú «Más» en celular: filas grandes, fáciles de tocar. */
+.ov-sheet .ov-body:has(.sheet-nav) { padding: 8px 12px 16px; }
+.sheet-nav { display: flex; flex-direction: column; }
+.sheet-nav > a, .sheet-nav > button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 56px; padding: 8px 12px; border: 0; border-radius: var(--r-md); background: none; color: var(--text); font: inherit; font-size: 1.0625rem; font-weight: 500; text-align: left; text-decoration: none; cursor: pointer; transition: background-color var(--t-fast) ease; }
+.sheet-nav > a > .i:first-child, .sheet-nav > button > .i:first-child { flex-shrink: 0; color: var(--teal-ink); }
+.sheet-nav > a > span, .sheet-nav > button > span { flex: 1; }
+.sheet-nav .chev { flex-shrink: 0; color: var(--text-subtle); }
+.sheet-nav > a:hover, .sheet-nav > button:hover { background: var(--tint); }
+.sheet-nav > a:active, .sheet-nav > button:active { background: var(--surface-alt); }
+.sheet-nav > a[aria-current="page"] { background: var(--mint-soft); color: var(--teal-deep); font-weight: 600; }
+.sheet-nav > button[data-sheet-logout] { position: relative; margin-top: 17px; color: var(--text-muted); }
+.sheet-nav > button[data-sheet-logout]::before { content: ""; position: absolute; top: -9px; left: 12px; right: 12px; height: 1px; background: var(--line); }
+.sheet-nav > button[data-sheet-logout] > .i { color: var(--text-muted); }
+.ov-sheet .side-endorse { display: block; padding: 12px 12px 0; text-align: center; color: var(--text-subtle); }
 
 /* ---------- Toasts ---------- */
 .toasts { position: fixed; right: 24px; bottom: 24px; z-index: 80; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; pointer-events: none; }

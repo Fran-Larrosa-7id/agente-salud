@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototipo F · Tarjeta · Portal de Pacientes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+<style>
+  body { background: var(--navy); }
+  .page { position: relative; min-height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+  .bg { position: absolute; inset: 0; }
+  .bg img { width: 100%; height: 100%; object-fit: cover; object-position: 20% 30%; }
+  .bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(16,42,67,0.35) 0%, rgba(16,42,67,0) 22%, rgba(16,42,67,0) 78%, rgba(16,42,67,0.55) 100%), linear-gradient(90deg, rgba(16,42,67,0) 40%, rgba(16,42,67,0.25) 100%); }
+  .top { position: relative; z-index: 1; }
+  .top .brand-name { color: #fff; }
+  .top .brand-sub { color: rgba(255,255,255,0.8); }
+  .top-link { color: #fff; }
+
+  .hero { position: relative; z-index: 1; flex: 1; display: flex; align-items: center; justify-content: flex-end; padding: 8px 0 56px; }
+  .card { width: min(100%, 500px); padding: 44px 44px 36px; background: #fff; border-radius: 28px; box-shadow: 0 2px 6px rgba(8,31,51,0.12), 0 50px 100px -40px rgba(8, 31, 51, 0.6); animation: rise 900ms var(--ease-drawer) both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(20px); } }
+  .card .h1 { font-size: clamp(2.125rem, 1.6rem + 1.6vw, 2.875rem); }
+  .card .lead { font-size: 1.0625rem; margin-top: 16px; }
+  .card .access { margin-top: 28px; }
+  .card .gbtn { max-width: none; }
+  .inst { margin-top: 28px; padding-top: 22px; border-top: 1px solid var(--line); }
+  .inst p { margin: 0 0 12px; font-size: 0.875rem; color: var(--text-muted); }
+  .inst ul { margin: 0; padding: 0; list-style: none; display: flex; gap: 10px; flex-wrap: wrap; }
+  .inst li { display: flex; align-items: center; gap: 8px; font-size: 0.875rem; font-weight: 600; color: var(--navy); }
+  .inst .mono { width: 28px; height: 28px; font-size: 0.5625rem; }
+
+  .note { position: absolute; z-index: 1; left: 30%; top: 74%; display: flex; align-items: center; gap: 10px; padding: 10px 14px 10px 10px; background: #fff; border-radius: 14px; box-shadow: 0 20px 40px -14px rgba(8,31,51,0.45); animation: rise 900ms var(--ease-drawer) 800ms both; }
+  .note .ok { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--success); color: #fff; }
+  .note b { display: block; font-size: 0.875rem; color: var(--navy); }
+  .note span.k { display: block; font-size: 0.75rem; color: var(--text-muted); }
+  .foot { position: relative; z-index: 1; color: rgba(255,255,255,0.85); }
+
+  @media (max-width: 960px) {
+    body { background: #fff; }
+    .bg { position: relative; inset: auto; height: 360px; }
+    .bg img { object-position: 22% 25%; }
+    .top { position: absolute; top: 0; left: 0; right: 0; }
+    .top .brand { background: rgba(255,255,255,0.92); padding: 6px 14px 6px 6px; border-radius: 14px; }
+    .top .brand-name { color: var(--navy); }
+    .top .brand-sub { display: none; }
+    .hero { padding: 0; margin-top: -48px; }
+    .hero .wrap { width: 100%; }
+    .card { width: 100%; border-radius: 28px 28px 0 0; padding: 32px 20px 28px; box-shadow: none; }
+    .note { left: auto; right: 16px; top: 236px; }
+    .foot { color: var(--text-subtle); background: #fff; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="bg"><img src="img/mujer-sillon.jpg" alt="Una mujer de pelo corto y canoso sonríe mientras usa el celular en el sillón de su casa."></div>
+  <header class="top"><div class="wrap">
+    <a class="brand" href="#"><span data-logo="40"></span><span class="brand-t"><span class="brand-name">Portal de Pacientes</span><span class="brand-sub">Vertical Salud</span></span></a>
+    <a class="top-link" href="#">¿Cómo funciona?</a>
+  </div></header>
+  <div class="note" aria-hidden="true"><span class="ok"><span data-ic="check" data-s="16"></span></span><span><b>Hemograma completo</b><span class="k">Recién traído · Ejemplo</span></span></div>
+  <main class="hero" id="main"><div class="wrap" style="display:flex;justify-content:flex-end">
+    <section class="card" aria-labelledby="h">
+      <h1 class="h1" id="h">Todos tus estudios médicos, en un solo lugar.</h1>
+      <p class="lead">Traé tus resultados de cada laboratorio y centro de imágenes. Quedan en tu Google Drive, tal como los emitió la institución.</p>
+      <div class="access">
+        <a class="gbtn" href="#"><span data-g></span>Continuar con Google</a>
+        <p class="access-note"><span data-ic="check" data-s="18"></span>No necesitás registrarte. Si tenés Gmail, ya tenés cuenta.</p>
+        <p class="access-links"><a href="#">Qué pasa con tus datos</a><a href="https://accounts.google.com/signup">¿No tenés cuenta de Google?</a></p>
+      </div>
+      <div class="inst">
+        <p>Podés traer estudios de</p>
+        <ul>
+          <li><span class="mono mono-teal">PC</span>Pérez Cambet</li>
+          <li><span class="mono mono-sky">CDM</span>Centro DM</li>
+          <li><span class="mono mono-sky">RDC</span>RDC Chacabuco</li>
+        </ul>
+      </div>
+    </section>
+  </div></main>
+  <footer class="foot"><div class="wrap">Una solución de 7Ideas · Vertical Salud</div></footer>
+</div>
+<script src="../../portal-pacientes/js/icons.js"></script>
+<script src="proto.js"></script>
+</body>
+</html>

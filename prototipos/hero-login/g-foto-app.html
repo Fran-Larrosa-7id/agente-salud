@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototipo G · Foto + app · Portal de Pacientes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+<style>
+  body { background: var(--surface); }
+  .page { min-height: 100dvh; display: flex; flex-direction: column; }
+  .hero { flex: 1; display: flex; flex-direction: column; }
+  .hero-grid { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 72px; align-items: center; padding: 8px 0 56px; }
+  .copy { max-width: 520px; }
+
+  .from { margin-top: 40px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; font-size: 0.9375rem; color: var(--text-muted); }
+  .chip { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px 4px 4px; border: 1px solid var(--border); border-radius: 999px; font-weight: 600; color: var(--navy); font-size: 0.875rem; }
+  .chip .mono { width: 26px; height: 26px; border-radius: 999px; font-size: 0.5625rem; }
+
+  /* Foto con la app encima: la persona real y lo que va a ver. */
+  .visual { position: relative; padding: 0 0 40px 56px; }
+  .photo { position: relative; aspect-ratio: 4 / 4.6; border-radius: 28px; overflow: hidden; }
+  .photo img { width: 100%; height: 100%; object-fit: cover; object-position: 55% 25%; }
+  .phone { position: absolute; left: 0; bottom: 0; width: 236px; padding: 8px; border-radius: 38px; background: #0b1a2a; box-shadow: 0 0 0 1.5px #2a3f55 inset, 0 40px 80px -24px rgba(8,31,51,0.55); animation: rise 900ms var(--ease-drawer) 300ms both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(24px); } }
+  .screen { border-radius: 31px; background: var(--bg); overflow: hidden; padding: 30px 14px 14px; }
+  .hi { margin: 0; font-size: 1.125rem; font-weight: 700; color: var(--navy); letter-spacing: -0.02em; }
+  .hi-sub { margin: 2px 0 12px; font-size: 0.75rem; color: var(--text-muted); }
+  .rows { margin: 0; padding: 0; list-style: none; background: #fff; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .rows li { display: flex; align-items: center; gap: 9px; padding: 9px 10px; }
+  .rows li + li { border-top: 1px solid var(--line); }
+  .rows .tile { width: 28px; height: 28px; border-radius: 8px; }
+  .rows .t { min-width: 0; flex: 1; }
+  .rows .t b { display: block; font-size: 0.75rem; font-weight: 600; color: var(--navy); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rows .t > span { display: block; font-size: 0.625rem; color: var(--text-muted); white-space: nowrap; }
+  .new { font-size: 0.5625rem; font-weight: 700; color: var(--teal-deep); background: var(--mint); border-radius: 999px; padding: 2px 6px; }
+  .rows li.in { animation: slot 700ms var(--ease-drawer) both; animation-delay: var(--d); }
+  @keyframes slot { from { opacity: 0; transform: translateY(-8px); background: var(--mint-soft); } to { opacity: 1; transform: none; background: #fff; } }
+  .visual .sample { position: absolute; right: 16px; bottom: 56px; padding: 4px 10px; background: rgba(255,255,255,0.9); border-radius: 999px; }
+
+  @media (max-width: 960px) {
+    .hero-grid { grid-template-columns: 1fr; gap: 32px; padding-top: 0; }
+    .visual { order: -1; padding: 0 0 28px 0; }
+    .photo { aspect-ratio: auto; height: 340px; border-radius: 24px; }
+    .phone { left: auto; right: 10px; bottom: 0; width: 212px; padding: 6px; border-radius: 30px; }
+    .new { display: none; }
+    .screen { border-radius: 25px; padding: 22px 10px 10px; }
+    .rows li:nth-child(n+3) { display: none; }
+    .hi-sub { display: none; }
+    .visual .sample { right: auto; left: 12px; bottom: 40px; }
+    .copy { max-width: none; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="top"><div class="wrap">
+    <a class="brand" href="#"><span data-logo="40"></span><span class="brand-t"><span class="brand-name">Portal de Pacientes</span><span class="brand-sub">Vertical Salud</span></span></a>
+    <a class="top-link" href="#">¿Cómo funciona?</a>
+  </div></header>
+  <main class="hero" id="main">
+    <div class="wrap hero-grid">
+      <div class="copy">
+        <h1 class="h1">Tus estudios, cuando los necesitás. Sin vueltas.</h1>
+        <p class="lead">Traé tus análisis y estudios de imágenes de cada institución a un solo lugar. Quedan guardados en tu propio Google Drive, listos para mirar o compartir con tu médico.</p>
+        <div class="access">
+          <a class="gbtn" href="#"><span data-g></span>Continuar con Google</a>
+          <p class="access-note"><span data-ic="check" data-s="18"></span>No necesitás registrarte. Si tenés Gmail, ya tenés cuenta.</p>
+          <p class="access-links"><a href="#">Qué pasa con tus datos</a><a href="https://accounts.google.com/signup">¿No tenés cuenta de Google?</a></p>
+        </div>
+        <div class="from">Funciona con
+          <span class="chip"><span class="mono mono-teal">PC</span>Pérez Cambet</span>
+          <span class="chip"><span class="mono mono-sky">CDM</span>Centro DM</span>
+          <span class="chip"><span class="mono mono-sky">RDC</span>RDC Chacabuco</span>
+        </div>
+      </div>
+      <div class="visual" aria-hidden="true">
+        <div class="photo"><img src="img/img2.png" alt=""></div>
+        <div class="phone"><div class="screen">
+          <p class="hi">Hola, Marta</p>
+          <p class="hi-sub">Tus estudios de 3 instituciones</p>
+          <ul class="rows">
+            <li class="in" style="--d:900ms"><span class="tile tile-lab"><span data-ic="flask" data-s="16"></span></span><span class="t"><b>Hemograma completo</b><span>Pérez Cambet</span></span><span class="new">Nuevo</span></li>
+            <li class="in" style="--d:1020ms"><span class="tile tile-lab"><span data-ic="flask" data-s="16"></span></span><span class="t"><b>Glucemia en ayunas</b><span>Pérez Cambet</span></span><span class="new">Nuevo</span></li>
+            <li><span class="tile tile-img"><span data-ic="scan" data-s="16"></span></span><span class="t"><b>Resonancia de rodilla</b><span>Centro DM</span></span></li>
+            <li><span class="tile tile-img"><span data-ic="scan" data-s="16"></span></span><span class="t"><b>Ecografía de tiroides</b><span>RDC Chacabuco</span></span></li>
+          </ul>
+        </div></div>
+        <span class="sample">Datos de ejemplo</span>
+      </div>
+    </div>
+  </main>
+  <footer class="foot"><div class="wrap">Una solución de 7Ideas · Vertical Salud</div></footer>
+</div>
+<script src="../../portal-pacientes/js/icons.js"></script>
+<script src="proto.js"></script>
+</body>
+</html>

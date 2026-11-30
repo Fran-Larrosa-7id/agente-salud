@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototipo A · La carpeta · Portal de Pacientes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+<style>
+  body { background: var(--surface); }
+  .page { min-height: 100dvh; display: flex; flex-direction: column; }
+  /* El campo menta ocupa toda la mitad derecha: es el escritorio donde descansa la carpeta. */
+  .field { position: absolute; inset: 0 0 0 auto; width: 46%; background: var(--mint-soft); border-bottom-left-radius: 40px; overflow: hidden; }
+  .field::after { content: ""; position: absolute; inset: 0; background-image: radial-gradient(circle at 1px 1px, rgba(8, 116, 119, 0.13) 1px, transparent 0); background-size: 22px 22px; mask-image: linear-gradient(180deg, transparent, #000 30%, #000 70%, transparent); }
+  .hero { position: relative; flex: 1; display: flex; flex-direction: column; }
+  .hero-grid { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.92fr); gap: 56px; align-items: center; padding: 24px 0 72px; }
+  .copy { position: relative; z-index: 1; max-width: 560px; }
+
+  .from { margin-top: 48px; padding-top: 24px; border-top: 1px solid var(--line); }
+  .from-t { margin: 0 0 14px; font-size: 0.9375rem; color: var(--text-muted); }
+  .from-list { display: flex; flex-wrap: wrap; gap: 10px 24px; margin: 0; padding: 0; list-style: none; }
+  .from-list li { display: flex; align-items: center; gap: 10px; }
+  .from-list b { display: block; font-size: 0.9375rem; font-weight: 600; color: var(--navy); line-height: 1.25; }
+  .from-list span.k { display: block; font-size: 0.8125rem; color: var(--text-subtle); line-height: 1.3; }
+
+  /* ---------- La carpeta ---------- */
+  .stage { position: relative; z-index: 1; display: grid; place-items: center; }
+  .folder { position: relative; width: min(100%, 470px); aspect-ratio: 1; }
+  .f-back { position: absolute; left: 0; right: 0; bottom: 0; top: 40px; background: var(--teal-deep); border-radius: 8px 22px 22px 22px; }
+  .f-tab { position: absolute; left: 0; top: 0; height: 56px; width: 46%; background: var(--teal-deep); border-radius: 18px 18px 0 0; padding: 12px 20px; color: #d6f1ec; font-size: 0.875rem; font-weight: 600; letter-spacing: 0.01em; display: flex; align-items: flex-start; gap: 8px; }
+  .f-tab .i { color: var(--teal-on-navy); }
+
+  .sheets { position: absolute; left: 6%; right: 6%; top: 66px; bottom: 30%; }
+  .sheet {
+    position: absolute; left: 0; right: 0; height: 84px;
+    display: flex; align-items: center; gap: 14px; padding: 0 20px;
+    background: #fff; border-radius: 14px; box-shadow: var(--shadow-sheet);
+    transform: translateY(var(--y)) rotate(var(--r));
+    animation: drop 900ms var(--ease-drawer) both; animation-delay: var(--d);
+  }
+  .sheet:nth-child(1) { --y: 0px; --r: -2.2deg; --d: 120ms; z-index: 1; }
+  .sheet:nth-child(2) { --y: 72px; --r: 1.4deg; --d: 260ms; z-index: 2; left: 4%; right: -2%; }
+  .sheet:nth-child(3) { --y: 144px; --r: -0.6deg; --d: 400ms; z-index: 3; }
+  @keyframes drop { from { opacity: 0; transform: translateY(calc(var(--y) - 120px)) rotate(0deg); } }
+  .sheet-t { min-width: 0; flex: 1; }
+  .sheet-t b { display: block; font-size: 1rem; font-weight: 600; color: var(--navy); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sheet-t > span { display: block; font-size: 0.875rem; color: var(--text-muted); }
+  .pdf { font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.06em; color: var(--teal-ink); border: 1px solid #bfe3dc; border-radius: 6px; padding: 3px 6px; }
+
+  .f-front {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 33%;
+    border-radius: 22px; z-index: 5; overflow: hidden;
+    background: linear-gradient(170deg, #12a0a2 0%, var(--teal) 42%, var(--teal-ink) 100%);
+    box-shadow: 0 -1px 0 rgba(255, 255, 255, 0.35) inset, 0 30px 60px -24px rgba(6, 95, 97, 0.55);
+    padding: 28px 28px 24px; color: #fff; display: flex; flex-direction: column; justify-content: flex-end;
+  }
+    .f-name { margin: 0; font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; }
+  .f-meta { margin: 6px 0 0; display: flex; align-items: center; gap: 8px; font-size: 0.9375rem; color: #d9f3ef; }
+  .f-label { position: absolute; top: 22px; left: 28px; display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 8px; background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.22); border-radius: 999px; font-size: 0.8125rem; font-weight: 600; }
+  .f-label .i { color: #fff; }
+  .f-sample { position: absolute; right: 24px; top: 26px; font-size: 0.75rem; color: rgba(255,255,255,0.7); }
+
+  .folder:hover .sheet { transform: translateY(calc(var(--y) - 10px)) rotate(var(--r)); transition: transform 420ms var(--ease-out); }
+  .sheet { transition: transform 420ms var(--ease-out); }
+
+  @media (max-width: 960px) {
+    .field { width: 100%; top: auto; height: 470px; border-radius: 32px 32px 0 0; }
+    .hero-grid { grid-template-columns: 1fr; gap: 48px; padding: 8px 0 0; }
+    .copy { max-width: none; }
+    .stage { padding: 40px 0 48px; }
+  }
+  @media (max-width: 720px) {
+    .from { margin-top: 36px; }
+    .from-list { flex-direction: column; gap: 14px; }
+    .folder { width: min(100%, 360px); }
+    .sheet { height: 64px; padding: 0 14px; gap: 12px; }
+    .sheet .tile { width: 32px; height: 32px; }
+    .sheet:nth-child(2) { --y: 48px; }
+    .sheet:nth-child(3) { --y: 96px; }
+    .f-front { height: 36%; }
+    .f-label { display: none; }
+    .sheet .pdf { display: none; }
+    .f-front { padding: 22px; }
+    .f-name { font-size: 1.25rem; }
+    .f-label { left: 22px; top: 18px; }
+    .f-sample { right: 18px; top: 22px; }
+    .field { height: 420px; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="top"><div class="wrap">
+    <a class="brand" href="#"><span data-logo="40"></span><span class="brand-t"><span class="brand-name">Portal de Pacientes</span><span class="brand-sub">Vertical Salud</span></span></a>
+    <a class="top-link" href="#">¿Cómo funciona?</a>
+  </div></header>
+
+  <main class="hero" id="main">
+    <div class="field" aria-hidden="true"></div>
+    <div class="wrap hero-grid">
+      <div class="copy">
+        <h1 class="h1">Todos tus estudios, en una sola carpeta.</h1>
+        <p class="lead">Traé tus análisis y estudios de imágenes de cada institución y tenelos siempre a mano, guardados en tu propio Google Drive.</p>
+        <div class="access">
+          <a class="gbtn" href="#"><span data-g></span>Continuar con Google</a>
+          <p class="access-note"><span data-ic="check" data-s="18"></span>No necesitás registrarte. Si tenés Gmail, ya tenés cuenta.</p>
+          <p class="access-links"><a href="#">Qué pasa con tus datos</a><a href="https://accounts.google.com/signup">¿No tenés cuenta de Google?</a></p>
+        </div>
+        <div class="from">
+          <p class="from-t">Podés traer estudios de</p>
+          <ul class="from-list">
+            <li><span class="mono mono-teal">PC</span><span><b>Pérez Cambet</b><span class="k">Laboratorio</span></span></li>
+            <li><span class="mono mono-sky">CDM</span><span><b>Centro DM</b><span class="k">Diagnóstico por imágenes</span></span></li>
+            <li><span class="mono mono-sky">RDC</span><span><b>RDC Chacabuco</b><span class="k">Diagnóstico por imágenes</span></span></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="stage" aria-hidden="true">
+        <div class="folder">
+          <div class="f-tab"><span data-ic="folder" data-s="18"></span>Mis estudios</div>
+          <div class="f-back"></div>
+          <div class="sheets">
+            <div class="sheet"><span class="tile tile-lab"><span data-ic="flask" data-s="20"></span></span><span class="sheet-t"><b>Hemograma completo</b><span>Pérez Cambet · <span class="num">4 nov 2025</span></span></span><span class="pdf">PDF</span></div>
+            <div class="sheet"><span class="tile tile-img"><span data-ic="scan" data-s="20"></span></span><span class="sheet-t"><b>Resonancia de rodilla</b><span>Centro DM · <span class="num">23 feb 2026</span></span></span><span class="pdf">PDF</span></div>
+            <div class="sheet"><span class="tile tile-img"><span data-ic="scan" data-s="20"></span></span><span class="sheet-t"><b>Ecografía de tiroides</b><span>RDC Chacabuco · <span class="num">15 ene 2026</span></span></span><span class="pdf">PDF</span></div>
+          </div>
+          <div class="f-front">
+            <span class="f-label"><span data-ic="cloud" data-s="16"></span>Guardado en tu Google Drive</span>
+            <span class="f-sample">Ejemplo</span>
+            <p class="f-name">Lucía Fernández</p>
+            <p class="f-meta">3 instituciones · ordenados por fecha</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+  <footer class="foot"><div class="wrap">Una solución de 7Ideas · Vertical Salud</div></footer>
+</div>
+<script src="../../portal-pacientes/js/icons.js"></script>
+<script src="proto.js"></script>
+</body>
+</html>

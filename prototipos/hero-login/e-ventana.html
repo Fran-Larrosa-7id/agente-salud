@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="es-AR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Prototipo E · Ventana · Portal de Pacientes</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="shared.css" />
+    <style>
+      body {
+        background: #f4efe8;
+      }
+      .page {
+        position: relative;
+        min-height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      /* La foto es el fondo entero; la cortina clara de la izquierda deja lugar al texto. */
+      .bg {
+        position: absolute;
+        inset: 0;
+      }
+      .bg img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: 70% 30%;
+        animation: settle 1600ms var(--ease-out) both;
+      }
+      @keyframes settle {
+        from {
+          transform: scale(1.03);
+        }
+      }
+      .bg::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(
+          90deg,
+          rgba(250, 247, 243, 0.94) 0%,
+          rgba(250, 247, 243, 0.82) 34%,
+          rgba(250, 247, 243, 0) 58%
+        );
+      }
+      .top,
+      .hero,
+      .foot {
+        position: relative;
+        z-index: 1;
+      }
+      .hero {
+        flex: 1;
+        display: flex;
+        align-items: center;
+      }
+      .copy {
+        max-width: 520px;
+        padding: 8px 0 56px;
+      }
+      .h1 {
+        font-size: clamp(2.5rem, 1.7rem + 2.6vw, 4rem);
+      }
+      .lead {
+        color: #4a5568;
+      }
+
+      .steps {
+        margin: 40px 0 0;
+        padding: 0;
+        list-style: none;
+        display: grid;
+        gap: 14px;
+      }
+      .steps li {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        font-size: 1rem;
+        color: var(--navy);
+        font-weight: 500;
+      }
+      .steps .n {
+        display: grid;
+        place-items: center;
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        background: var(--navy);
+        color: #fff;
+        font-size: 0.8125rem;
+        font-weight: 700;
+        flex-shrink: 0;
+      }
+
+      .note {
+        position: absolute;
+        z-index: 1;
+        right: 6%;
+        bottom: 14%;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 14px 18px 14px 14px;
+        background: #fff;
+        border-radius: 16px;
+        box-shadow:
+          0 2px 4px rgba(16, 42, 67, 0.08),
+          0 24px 48px -16px rgba(16, 42, 67, 0.35);
+        animation: up 900ms var(--ease-drawer) 700ms both;
+      }
+      @keyframes up {
+        from {
+          opacity: 0;
+          transform: translateY(16px);
+        }
+      }
+      .note .ok {
+        display: grid;
+        place-items: center;
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        background: var(--success);
+        color: #fff;
+      }
+      .note b {
+        display: block;
+        font-size: 0.9375rem;
+        color: var(--navy);
+      }
+      .note span.k {
+        display: block;
+        font-size: 0.8125rem;
+        color: var(--text-muted);
+      }
+      .foot {
+        color: #6b7280;
+      }
+
+      @media (max-width: 960px) {
+        .page {
+          background: #faf7f3;
+        }
+        .bg {
+          position: relative;
+          inset: auto;
+          height: 340px;
+          order: -1;
+        }
+        .bg img {
+          object-position: 78% 20%;
+        }
+        .bg::after {
+          background: linear-gradient(
+            180deg,
+            rgba(250, 247, 243, 0) 60%,
+            #faf7f3 100%
+          );
+        }
+        .top {
+          position: absolute;
+          top: 0;
+          left: 0;
+          right: 0;
+        }
+        .top .brand {
+          background: rgba(255, 255, 255, 0.92);
+          padding: 6px 14px 6px 6px;
+          border-radius: 14px;
+        }
+        .top .brand-sub {
+          display: none;
+        }
+        .hero {
+          align-items: flex-start;
+        }
+        .copy {
+          padding: 0 0 32px;
+          max-width: none;
+        }
+        .note {
+          top: 250px;
+          bottom: auto;
+          right: 16px;
+          padding: 10px 14px 10px 10px;
+        }
+        .steps {
+          margin-top: 32px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <div class="bg">
+        <img
+          src="img/ismg2.png"
+          alt="Una mujer de pelo canoso revisa su celular sentada en un sillón, junto a la ventana."
+        />
+      </div>
+      <header class="top">
+        <div class="wrap">
+          <a class="brand" href="#"
+            ><span data-logo="40"></span
+            ><span class="brand-t"
+              ><span class="brand-name">Portal de Pacientes</span
+              ><span class="brand-sub">Vertical Salud</span></span
+            ></a
+          >
+          <a class="top-link" href="#">¿Cómo funciona?</a>
+        </div>
+      </header>
+      <div class="note" aria-hidden="true">
+        <span class="ok"><span data-ic="check" data-s="18"></span></span
+        ><span
+          ><b>Tu ecografía ya está acá</b
+          ><span class="k">RDC Chacabuco · Ejemplo</span></span
+        >
+      </div>
+      <main class="hero" id="main">
+        <div class="wrap">
+          <div class="copy">
+            <h1 class="h1">Tus resultados, sin salir a buscarlos.</h1>
+            <p class="lead">
+              Traemos tus análisis y estudios de imágenes de cada institución y
+              los guardamos en tu propio Google Drive. Todo en un solo lugar,
+              cuando lo necesites.
+            </p>
+            <div class="access">
+              <a class="gbtn" href="#"
+                ><span data-g></span>Continuar con Google</a
+              >
+              <p class="access-note">
+                <span data-ic="check" data-s="18"></span>No necesitás
+                registrarte. Si tenés Gmail, ya tenés cuenta.
+              </p>
+              <p class="access-links">
+                <a href="#">Qué pasa con tus datos</a
+                ><a href="https://accounts.google.com/signup"
+                  >¿No tenés cuenta de Google?</a
+                >
+              </p>
+            </div>
+            <ol class="steps">
+              <li><span class="n">1</span>Entrás con tu cuenta de Google</li>
+              <li>
+                <span class="n">2</span>Elegís tu laboratorio o centro de
+                imágenes
+              </li>
+              <li>
+                <span class="n">3</span>Tus estudios quedan guardados y
+                ordenados
+              </li>
+            </ol>
+          </div>
+        </div>
+      </main>
+      <footer class="foot">
+        <div class="wrap">Una solución de 7Ideas · Vertical Salud</div>
+      </footer>
+    </div>
+    <script src="../../portal-pacientes/js/icons.js"></script>
+    <script src="proto.js"></script>
+  </body>
+</html>

@@ -145,7 +145,7 @@
     '</div></section>';
 
   /* Foto de la banda de acceso (decorativa). */
-  const photo = '<div class="auth-photo" aria-hidden="true"><img src="css/img/acceso-ventana.jpg?v=1" alt="" width="2048" height="1365" decoding="async" fetchpriority="high"></div>';
+  const photo = '<div class="auth-photo" aria-hidden="true"><img src="css/img/acceso-sillon.jpg?v=1" alt="" width="1672" height="941" decoding="async" fetchpriority="high"></div>';
   const quick = '<ol class="auth-quick">' + ['Entrás con tu cuenta de Google', 'Elegís tu laboratorio o centro de imágenes', 'Tus estudios quedan guardados y ordenados']
     .map((t, i) => '<li style="--i:' + i + '"><span class="auth-quick-n" aria-hidden="true">' + (i + 1) + '</span>' + t + '</li>').join('') + '</ol>';
 

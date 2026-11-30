@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototipos del acceso · Portal de Pacientes</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+<style>
+  body { background: #eef2f6; }
+  .bar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; padding: 14px 24px; background: #fff; border-bottom: 1px solid var(--border); }
+  .bar h1 { margin: 0 auto 0 0; font-size: 1rem; color: var(--navy); }
+  .seg { display: inline-flex; padding: 4px; gap: 4px; background: var(--bg); border: 1px solid var(--border); border-radius: 12px; }
+  .seg button { border: 0; background: none; padding: 8px 14px; border-radius: 9px; font: 500 0.9375rem Inter, sans-serif; color: var(--text-muted); cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: #fff; color: var(--navy); font-weight: 600; box-shadow: 0 1px 3px rgba(16,42,67,0.12); }
+  .desc { margin: 0; padding: 16px 24px 0; max-width: 900px; color: var(--text-muted); }
+  .desc b { color: var(--navy); }
+  .stage { display: grid; place-items: start center; padding: 20px 24px 40px; }
+  iframe { width: 1440px; max-width: 100%; height: 900px; border: 1px solid var(--border); border-radius: 12px; background: #fff; box-shadow: 0 20px 50px -20px rgba(16,42,67,0.3); transition: width 300ms var(--ease-out); }
+  iframe.mobile { width: 390px; height: 844px; border-radius: 28px; }
+</style>
+</head>
+<body>
+  <div class="bar">
+    <h1>Prototipos del acceso</h1>
+    <div class="seg" role="group" aria-label="Prototipo">
+      <button type="button" data-p="a-carpeta" aria-pressed="true">A · La carpeta</button>
+      <button type="button" data-p="b-convergencia" aria-pressed="false">B · Todo en un lugar</button>
+      <button type="button" data-p="c-producto" aria-pressed="false">C · El producto</button>
+      <button type="button" data-p="d-foto" aria-pressed="false">D · Foto real</button>
+      <button type="button" data-p="e-ventana" aria-pressed="false">E · Ventana</button>
+      <button type="button" data-p="f-tarjeta" aria-pressed="false">F · Tarjeta</button>
+      <button type="button" data-p="g-foto-app" aria-pressed="false">G · Foto + app</button>
+    </div>
+    <div class="seg" role="group" aria-label="Dispositivo">
+      <button type="button" data-v="desktop" aria-pressed="true">Computadora</button>
+      <button type="button" data-v="mobile" aria-pressed="false">Celular</button>
+    </div>
+  </div>
+  <p class="desc" id="desc"></p>
+  <div class="stage"><iframe id="f" title="Prototipo" src="a-carpeta.html"></iframe></div>
+<script>
+  const D = {
+    'a-carpeta': '<b>La carpeta.</b> Una metáfora que cualquiera entiende: tus estudios de distintas instituciones, juntos en una carpeta con tu nombre. Cálido y tangible; las instituciones disponibles están a la vista.',
+    'b-convergencia': '<b>Todo en un lugar.</b> Fondo navy, más institucional y con presencia comercial. Muestra el problema (cada laboratorio por separado) y la solución (una sola lista) en un solo vistazo.',
+    'e-ventana': '<b>Ventana.</b> Foto a pantalla completa, luz natural y mucho aire. El texto vive sobre la cortina clara; suma los 3 pasos para que nadie dude qué va a pasar.',
+    'f-tarjeta': '<b>Tarjeta.</b> La foto llena la pantalla y el ingreso va en una tarjeta blanca. En el celular la tarjeta sube como una hoja sobre la foto.',
+    'g-foto-app': '<b>Foto + app.</b> La persona real y, encima, el celular con lo que va a ver al entrar. Combina la confianza de la foto con la claridad del producto.',
+    'd-foto': '<b>Foto real.</b> Personas como tus pacientes, en su casa, usando el celular. Es la que más confianza transmite a un público mayor; el aviso de “Trajiste 2 estudios” une la foto con el producto.',
+    'c-producto': '<b>El producto.</b> Muestra la app real en un celular, con el momento en que llegan estudios nuevos. Es la forma más directa de que alguien entienda qué va a ver después de ingresar.',
+  };
+  const f = document.getElementById('f'), desc = document.getElementById('desc');
+  const press = (sel, el) => document.querySelectorAll(sel).forEach((b) => b.setAttribute('aria-pressed', b === el));
+  document.querySelectorAll('[data-p]').forEach((b) => b.onclick = () => { press('[data-p]', b); f.src = b.dataset.p + '.html'; desc.innerHTML = D[b.dataset.p]; });
+  document.querySelectorAll('[data-v]').forEach((b) => b.onclick = () => { press('[data-v]', b); f.classList.toggle('mobile', b.dataset.v === 'mobile'); });
+  desc.innerHTML = D['a-carpeta'];
+</script>
+</body>
+</html>

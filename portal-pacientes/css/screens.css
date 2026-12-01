@@ -470,8 +470,9 @@
 @keyframes auth-drift { from { transform: scale(1); } to { transform: scale(1.12) translate(-0.5%, 1%); } }
 @keyframes auth-light { to { opacity: 1; } }
 .auth-band > .auth-top { position: absolute; top: 0; left: 0; right: 0; z-index: 2; }
-.auth-band .auth-logo { display: inline-flex; min-height: 0; padding: 6px 14px 6px 6px; background: rgba(255, 255, 255, 0.92); border-radius: 14px; }
-.auth-band .auth-logo .brand-sub { display: none; }
+/* En celular la marca es solo el ícono sobre la foto: sin recuadro, para no tapar la imagen. El nombre queda para lectores de pantalla. */
+.auth-band .auth-logo { display: inline-flex; min-height: 0; filter: drop-shadow(0 2px 6px rgba(16, 42, 67, 0.18)); }
+.auth-band .auth-logo > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) {
   .auth-photo img, .auth-photo::before { animation: none; }
 }
@@ -659,8 +660,8 @@
   .auth-photo::before { background: radial-gradient(ellipse 30% 75% at 46% 10%, rgba(255, 238, 210, 0.55) 0%, rgba(255, 238, 210, 0) 70%); }
   .auth-photo::after { background: linear-gradient(90deg, rgba(250, 247, 243, 0.95) 0%, rgba(250, 247, 243, 0.84) 34%, rgba(250, 247, 243, 0) 58%); }
   .auth-band > .auth-top { position: relative; }
-  .auth-band .auth-logo { padding: 0; background: none; border-radius: 0; }
-  .auth-band .auth-logo .brand-sub { display: inline; }
+  .auth-band .auth-logo { filter: none; }
+  .auth-band .auth-logo > span { position: static; width: auto; height: auto; overflow: visible; clip: auto; white-space: normal; }
   .auth-band .auth-main { flex: 1; display: flex; align-items: center; }
   .auth-top { padding-top: 24px; }
   .auth-main { padding: 8px 0 48px; }

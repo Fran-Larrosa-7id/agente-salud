@@ -18,7 +18,15 @@
   let lastTop = null;
   let renderVersion = 0;
 
-  P.applyPrefs = () => { document.documentElement.classList.toggle('text-lg', P.db.textSize === 'grande'); requestAnimationFrame(() => moveNavIndicator()); };
+  /* Comodidad de lectura: se guarda en este navegador (P.db) y se aplica como clases en <html>. */
+  P.applyPrefs = () => {
+    const root = document.documentElement;
+    root.classList.toggle('text-lg', P.db.textSize === 'grande');
+    root.classList.toggle('text-xl', P.db.textSize === 'muy-grande');
+    root.classList.toggle('hi-contrast', P.db.contrast === 'alto');
+    root.classList.toggle('reduce-motion', P.db.motion === 'reducido');
+    requestAnimationFrame(() => moveNavIndicator());
+  };
 
   function parse() {
     const h = location.hash.replace(/^#\/?/, '') || 'inicio';

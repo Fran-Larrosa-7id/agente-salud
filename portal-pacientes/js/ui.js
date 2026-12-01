@@ -113,6 +113,22 @@
     (date ? '<span class="prov-sep" aria-hidden="true"></span><span>' + (verb || 'Registrado') + ' el <span class="num">' + P.fmt(date) + '</span></span>' : '') +
     '</p>';
 
+  /* Ayuda humana (P.HELP_CONTACT en data.js). Sin datos reales configurados no muestra nada. */
+  const digits = (v) => String(v || '').replace(/[^\d+]/g, '');
+  P.helpLine = () => {
+    const c = P.HELP_CONTACT;
+    if (!c || !c.phone) return '';
+    return '<p class="help-line">' + P.icon('phone', 18) + '<span>¿Preferís que te ayude una persona? Llamá al <a href="tel:' + digits(c.phone) + '">' + P.esc(c.phone) + '</a>' + (c.hours ? ' (' + P.esc(c.hours) + ')' : '') + '.</span></p>';
+  };
+  P.helpPanel = () => {
+    const c = P.HELP_CONTACT;
+    if (!c || !(c.phone || c.whatsapp)) return '';
+    return '<aside class="panel help-human" aria-labelledby="h-human"><h2 class="sec-title" id="h-human">¿Preferís hablar con una persona?</h2>' +
+      (c.hours ? '<p class="muted mt-2">' + P.esc(c.hours) + '</p>' : '') + '<div class="btn-row mt-4">' +
+      (c.phone ? '<a class="btn btn-primary" href="tel:' + digits(c.phone) + '">' + P.icon('phone', 20) + 'Llamar</a>' : '') +
+      (c.whatsapp ? '<a class="btn btn-secondary" href="https://wa.me/' + digits(c.whatsapp).replace('+', '') + '" target="_blank" rel="noopener">Escribir por WhatsApp</a>' : '') +
+      '</div></aside>';
+  };
   P.badge = (tone, text, icon) => '<span class="badge b-' + tone + '">' + (icon ? P.icon(icon, 16) : '') + '<span>' + text + '</span></span>';
 
   /* En listas solo se marca lo que pide atención; «Guardado en Drive» se muestra en el detalle

@@ -28,7 +28,7 @@
     const sub = studies.length
       ? '<span class="num">' + P.plural(studies.length, 'estudio', 'estudios') + '</span>' + (sources.length ? ' de ' + P.plural(sources.length, 'institución', 'instituciones') : '') + ', ' + where + '.'
       : 'Acá vas a tener tus estudios de distintas instituciones, juntos y con su origen.';
-    const head = '<header class="home-head"><h1 class="page-title" tabindex="-1">' + (name ? 'Hola, ' + P.esc(name) : P.greeting()) + '</h1><p class="page-sub">' + sub + '</p></header>';
+    const head = '<header class="home-head"><h1 class="page-title" tabindex="-1">' + (name ? 'Hola, ' + P.esc(name) : P.greeting()) + '</h1><p class="page-sub">' + sub + '</p></header>' + comfortCard();
 
     if (!studies.length) {
       return { title: 'Inicio', html: head + bringPanel(true) +
@@ -49,6 +49,14 @@
         '</ul></section>' : '') +
       '</div><aside class="home-side">' + bringPanel(false) + '</aside></div>' };
   };
+  /* Primera visita: invitación a elegir el tamaño de letra, sin etiquetar a nadie por su edad.
+     Desaparece al elegir un tamaño o al tocar «Así está bien»; después vive en Mi cuenta. */
+  function comfortCard() {
+    if (P.db.comfortAsked) return '';
+    return '<section class="comfort" aria-labelledby="h-comfort"><div class="comfort-t"><h2 class="sec-title" id="h-comfort">¿Cómo leés más cómodo?</h2>' +
+      '<p class="muted">Elegí el tamaño de la letra. Podés cambiarlo cuando quieras en <a href="#/perfil">Mi cuenta</a>.</p></div>' +
+      '<div class="comfort-a">' + comfortSeg(COMFORT[0]) + '<button type="button" class="btn btn-ghost btn-sm" data-action="comfort-close">Así está bien</button></div></section>';
+  }
   /* Bloque «Traer mis estudios» con la ilustración animada. */
   function bringPanel(first) {
     return (
@@ -332,6 +340,23 @@
   /* =====================================================================
      DETALLE DE ESTUDIO
      ===================================================================== */
+  /* Qué es el estudio y qué puede hacer la persona ahora, en palabras simples. No interpreta resultados. */
+  const WHAT_IS = {
+    laboratorio: 'Un análisis de laboratorio mide valores de una muestra, por ejemplo de sangre u orina. El informe muestra cada valor junto al rango de referencia que usa ese laboratorio.',
+    imagenes: 'Un estudio de imágenes, como una radiografía, una ecografía o una tomografía, trae las imágenes y un informe escrito por el profesional que las revisó.',
+    otros: 'Este estudio trae el informe de la institución que lo realizó.',
+  };
+  function explainStudy(s, available, isDicomZip) {
+    const steps = available
+      ? [isDicomZip ? 'Descargalo para llevarlo a tu consulta o dárselo a tu médico.' : 'Abrilo con «Ver documento» y leelo con calma. Podés agrandarlo con los dedos.',
+         'Para mostrárselo a tu médico, abrilo desde el celular en la consulta o tocá «Compartir».',
+         s.type === 'laboratorio' ? 'Un valor fuera del rango de referencia no siempre indica un problema. Tu médico lo lee junto con tu historia.' : 'Si algo del informe te preocupa, consultalo con el profesional que pidió el estudio.']
+      : ['No tenés que hacer nada. Cuando ' + P.esc(P.inst(s.inst).name) + ' termine, el resultado aparece acá.'];
+    return '<section class="card explain" aria-labelledby="h-que">' + cardHead('Qué es este estudio', null, 'h-que') +
+      '<p>' + (WHAT_IS[s.type] || WHAT_IS.otros) + '</p>' +
+      '<h3 class="explain-h">Qué podés hacer ahora</h3><ol class="explain-steps">' + steps.map(t => '<li>' + t + '</li>').join('') + '</ol>' +
+      P.helpLine() + '</section>';
+  }
   S.estudio = function (r) {
     const s = P.study(r.parts[1]);
     if (!s) {
@@ -388,6 +413,7 @@
         '<div class="img-strip">' + Array.from({ length: Math.min(s.images || 1, 4) }, (_, i) => '<button type="button" class="img-tile" data-action="doc-view" data-id="doc-' + s.id + '" aria-label="Ver imagen ' + (i + 1) + ' en el documento original"><span class="paper-scan"></span></button>').join('') + '</div>' +
         '<p class="muted mt-4">El informe completo del profesional está en el documento original.</p></section>';
     }
+    if (s.remoteStatus !== 'remote_missing') main += explainStudy(s, available, isDicomZip);
     main += '<section class="card" aria-labelledby="h-gen">' + cardHead('Información general', null, 'h-gen') +
       '<dl class="dl-grid">' +
       '<div><dt>Tipo</dt><dd>' + t.label + '</dd></div>' +
@@ -680,13 +706,19 @@
     return { title: PERFIL_TABS.find((t) => t[0] === tab)[1] + ' · Mi perfil', html: head + tabs + '<div class="tab-panel" role="tabpanel">' + body + '</div>' };
   };
 
+  /* Comodidad de lectura: cada persona ajusta letra, contraste y movimiento a su medida (se guarda en este navegador).
+     Si el sistema ya pide alto contraste o menos movimiento, el CSS lo respeta aunque acá quede en «Normal». */
+  const COMFORT = [
+    ['textSize', 'Tamaño de la letra', 'Agranda la letra de todo el portal.', [['normal', 'Normal', 'aa'], ['grande', 'Grande', 'aa-lg'], ['muy-grande', 'Muy grande', 'aa-xl']]],
+    ['contrast', 'Contraste', 'Oscurece los textos grises y los bordes. Ayuda a leer con poca vista o al sol.', [['normal', 'Normal'], ['alto', 'Alto']]],
+    ['motion', 'Movimiento', 'Quita las animaciones de la pantalla.', [['normal', 'Normal'], ['reducido', 'Reducido']]],
+  ];
+  const comfortSeg = (c) => '<div class="seg seg-type" role="radiogroup" aria-label="' + c[1] + '">' +
+    c[3].map(o => '<button type="button" role="radio" class="seg-btn" data-action="pref" data-pref="' + c[0] + '" data-value="' + o[0] + '" aria-checked="' + (P.db[c[0]] === o[0]) + '">' + (o[2] ? '<span class="' + o[2] + '" aria-hidden="true">Aa</span>' : '') + o[1] + '</button>').join('') + '</div>';
   function perfilDatos() {
-    return '<section class="settings" aria-labelledby="h-lectura"><h2 class="sec-title" id="h-lectura">Lectura</h2>' +
-      '<div class="set-row"><div class="set-t"><p class="set-name">Tamaño del texto</p><p class="muted">Elegí cómo preferís leer el portal. Se guarda en este navegador.</p></div>' +
-      '<div class="seg seg-type" role="radiogroup" aria-label="Tamaño del texto">' +
-      [['normal', 'Normal', 'aa'], ['grande', 'Grande', 'aa-lg']].map(o => '<button type="button" role="radio" class="seg-btn" data-action="text-size" data-value="' + o[0] + '" aria-checked="' + (P.db.textSize === o[0]) + '"><span class="' + o[2] + '" aria-hidden="true">Aa</span>' + o[1] + '</button>').join('') +
-      '</div></div>' +
-      (P.authMode === 'google' ? '' : '<p class="muted set-foot">Tus archivos se guardan en este navegador y dispositivo. Si borrás sus datos, tendrás que volver a importarlos.</p>') + '</section>';
+    return '<section class="settings" aria-labelledby="h-lectura"><h2 class="sec-title" id="h-lectura">Comodidad de lectura</h2>' +
+      COMFORT.map(c => '<div class="set-row"><div class="set-t"><p class="set-name">' + c[1] + '</p><p class="muted">' + c[2] + '</p></div>' + comfortSeg(c) + '</div>').join('') +
+      '<p class="muted set-foot">Estos ajustes se guardan en este navegador.' + (P.authMode === 'google' ? '' : ' Tus archivos también: si borrás sus datos, tendrás que volver a importarlos.') + '</p></section>';
   }
   function perfilSeguridad() {
     return '<div class="profile-grid"><section class="card">' + cardHead('Acceso al Portal') +
@@ -719,10 +751,23 @@
     );
   }
 
-  A['text-size'] = (el) => {
-    P.db.textSize = el.dataset.value; P.save(); P.applyPrefs();
-    document.querySelectorAll('[data-action="text-size"]').forEach((b) => b.setAttribute('aria-checked', b === el));
-    P.toast(el.dataset.value === 'grande' ? 'Ahora el texto se ve más grande.' : 'Volviste al tamaño de texto normal.', { icon: 'type' });
+  const PREF_MSG = {
+    textSize: { normal: 'Volviste al tamaño de letra normal.', grande: 'Ahora la letra se ve más grande.', 'muy-grande': 'Ahora la letra se ve mucho más grande.' },
+    contrast: { normal: 'Volviste al contraste normal.', alto: 'Activaste el alto contraste.' },
+    motion: { normal: 'Volvieron las animaciones.', reducido: 'Quitamos las animaciones.' },
+  };
+  A.pref = (el) => {
+    const key = el.dataset.pref, value = el.dataset.value;
+    if (!PREF_MSG[key] || !PREF_MSG[key][value]) return;
+    P.db[key] = value; P.db.comfortAsked = true; P.save(); P.applyPrefs();
+    document.querySelectorAll('[data-action="pref"][data-pref="' + key + '"]').forEach((b) => b.setAttribute('aria-checked', b.dataset.value === value));
+    P.toast(PREF_MSG[key][value], { icon: 'type' });
+  };
+  A['comfort-close'] = () => {
+    P.db.comfortAsked = true; P.save();
+    const card = document.querySelector('.comfort');
+    if (card) card.remove();
+    const h = document.querySelector('#view h1'); if (h) h.focus({ preventScroll: true });
   };
   A['remove-auth'] = async (el) => {
     const i = P.inst(el.dataset.id);
@@ -750,8 +795,8 @@
         pageHead('Ayuda', 'Respuestas a las preguntas más comunes.') +
         '<div class="help-grid"><div class="qa">' + faq.map((f) =>
           '<details class="qa-item"><summary><span>' + f[0] + '</span>' + ic('plus', 20, 'qa-ic') + '</summary><div class="qa-a"><p>' + f[1] + '</p></div></details>').join('') + '</div>' +
-        '<aside class="panel help-contact"><h2 class="sec-title">¿Tenés estudios en otra institución?</h2><p class="muted mt-2">Elegí una institución disponible e importá los archivos que quieras conservar.</p><a class="btn btn-accent mt-4" href="#/traer">' + ic('import', 20) + 'Traer mis estudios</a>' +
-        '<p class="help-med">' + ic('info', 18) + '<span>Por consultas médicas, comunicate con tu institución de salud.</span></p></aside></div>',
+        '<div class="help-side">' + P.helpPanel() + '<aside class="panel help-contact"><h2 class="sec-title">¿Tenés estudios en otra institución?</h2><p class="muted mt-2">Elegí una institución disponible e importá los archivos que quieras conservar.</p><a class="btn btn-accent mt-4" href="#/traer">' + ic('import', 20) + 'Traer mis estudios</a>' +
+        '<p class="help-med">' + ic('info', 18) + '<span>Por consultas médicas, comunicate con tu institución de salud.</span></p></aside></div></div>',
     };
   };
 })();

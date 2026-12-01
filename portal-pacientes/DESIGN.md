@@ -10,7 +10,20 @@ Referencia para cualquier cambio visual en `portal-pacientes/`. Describe lo que 
 2. **Marca Vertical Salud.** Inter, navy y teal, íconos de línea, fondos claros (ver `MANUAL_MARCA_VERTICAL_SALUD.md`). El diseño se apoya en la composición, el detalle y el movimiento, no en colores nuevos.
 3. **Marcar solo lo que pide atención.** Los badges se usan para estados excepcionales (por ejemplo "No disponible en Drive"), no para repetir lo normal. "Guardado en Drive" aparece solo en el detalle del estudio.
 4. **Sin muletillas de IA.** No se usan eyebrows sobre los títulos, tarjetas con número grande, bloques con degradé oscuro, glow, contadores en 0 ni la misma animación escalonada en todos los bloques.
-5. **Accesible por defecto.** Los usuarios incluyen personas mayores y con baja visión: texto base de 16px, objetivos táctiles de 44px o más, contraste AA y movimiento opcional.
+5. **Accesible por defecto, para perfiles y no para edades.** El público no se segmenta por edad: hay personas de 20 que no se manejan con apps y personas de 75 que sí. Se diseña para los perfiles de la sección siguiente, empezando por el más exigente.
+
+## Perfiles de uso
+
+Cada cambio se revisa contra estos perfiles. Una persona puede estar en varios al mismo tiempo.
+
+| Perfil | Quiénes son | Qué necesitan | Cómo lo resuelve el Portal |
+|---|---|---|---|
+| **Ve con dificultad** | Presbicia, baja visión, sol en la pantalla, celular viejo | Letra grande, mucho contraste, que el zoom no rompa nada | Texto secundario de 15px como mínimo. Letra Normal, Grande (125%) y Muy grande (150%). Alto contraste por preferencia del sistema o desde Mi cuenta. |
+| **Toca con dificultad** | Temblor, artritis, dedos grandes, uso con una mano | Botones grandes y separados, sin gestos raros ni límites de tiempo | Objetivos de 44px o más. Botones principales de ancho completo en mobile. Ninguna acción depende de un gesto. |
+| **Poca experiencia digital** | Tenga 25 o 75 años | Una acción clara por pantalla, íconos con texto, lenguaje común, saber dónde está | Íconos siempre con etiqueta. Una acción principal por pantalla. Navegación marcada con `aria-current`. |
+| **Ansioso por un resultado** | Abre el estudio con miedo | Saber qué es, qué significa el estado y qué hacer después, sin jerga | Bloque «Qué es este estudio» con los pasos siguientes. No interpreta resultados. |
+| **Acompañado** | Un hijo, una hija o un cuidador hace el trámite | Ayudar sin confundirse de paciente | Pendiente: ver «Acceso de acompañante». |
+| **Experto y apurado** | Sabe usar apps | Ir directo al PDF sin pasos de más | Descargar y Compartir en el encabezado del estudio. La invitación de comodidad se cierra con un toque y no vuelve. |
 
 ## Tipografía
 
@@ -22,10 +35,21 @@ Referencia para cualquier cambio visual en `portal-pacientes/`. Describe lo que 
 | Título de sección `.sec-title` | 1.0625rem, peso 650, tracking −0.01em. |
 | Título de bloque o estado vacío | 1.1875rem, peso 650. |
 | Cuerpo | 1rem / 1.5. |
-| Secundario (fechas, institución, nav) | 0.9375rem. |
-| Mínimo (badges) | 0.875rem, peso 600. No se usa nada más chico. |
+| Secundario (fechas, institución, ayudas) | 0.9375rem. Es el mínimo para texto que se lee. |
+| Mínimo (badges, nav de tablet y bottomnav) | 0.875rem, peso 600. Las etiquetas de la bottomnav se topean en 16px (`min(0.875rem, 16px)`) para que las cinco entren con letra Muy grande. |
 
-La preferencia "Aa Grande" (Mi cuenta) agrega `html.text-lg`, que lleva la base a 112.5%. Todo está en `rem`, así que escala completo.
+La excepción son los elementos que imitan un documento o un sitio externo (`.sheet-*`, `.url`, `.ext-brand`) y las iniciales dentro de círculos.
+
+**Comodidad de lectura (Mi cuenta → Mis datos).** Se guarda en `P.db` (este navegador) y `P.applyPrefs()` la aplica como clases en `<html>`:
+
+| Preferencia | Clase | Efecto |
+|---|---|---|
+| Letra Grande | `text-lg` | Base al 125%. |
+| Letra Muy grande | `text-xl` | Base al 150%. |
+| Contraste Alto | `hi-contrast` | Oscurece `--text-muted`, `--text-subtle`, bordes y líneas. Lo mismo pasa con `prefers-contrast: more`. |
+| Movimiento Reducido | `reduce-motion` | Anula animaciones y transiciones, igual que `prefers-reduced-motion`. |
+
+En la primera visita, Inicio muestra «¿Cómo leés más cómodo?» con el selector de tamaño (`.comfort`). Desaparece al elegir un tamaño o al tocar «Así está bien» (`P.db.comfortAsked`). Nunca se lo llama «modo mayores».
 
 ## Color
 
@@ -113,7 +137,20 @@ Las acciones se conectan por `data-action` con delegación de eventos. Los compo
 - La navegación marca la sección con `aria-current="page"`. Los botones de ícono llevan `aria-label` y los íconos decorativos `aria-hidden`.
 - Los estados de color siempre se acompañan de texto e ícono.
 - Las ilustraciones son decorativas (`aria-hidden="true"`). El texto de al lado explica lo mismo.
-- El tamaño de texto se puede agrandar desde Mi cuenta sin romper el layout.
+- El tamaño de texto se puede agrandar desde Mi cuenta hasta 150% sin romper el layout. Los layouts usan `minmax(min(100%, …), 1fr)` y `min-width: 0` para achicarse. Los títulos largos se cortan con guion.
+- El detalle del estudio explica qué es y qué se puede hacer ahora, con lenguaje común. Nunca interpreta un resultado.
+- Ayuda humana: `P.HELP_CONTACT` en `js/data.js`. Mientras sea `null` no se muestra ningún teléfono ni WhatsApp. Solo se completa con datos reales del centro.
+
+### Acceso de acompañante (pendiente, requiere decisión)
+
+No está implementado porque toca la autenticación. Propuesta para evaluar:
+
+1. El paciente invita a un acompañante desde Mi cuenta → Privacidad, con permisos de solo ver, o de ver y descargar.
+2. El acompañante entra con su propia cuenta. Nunca usa la del paciente.
+3. Una franja fija le indica siempre de quién son los estudios que está viendo.
+4. El paciente puede revocar el acceso en cualquier momento y ve el historial de lo que hizo el acompañante.
+
+Antes de implementarlo hace falta una validación legal: consentimiento, menores de edad y personas con capacidad restringida.
 
 ## Responsive
 
@@ -133,6 +170,6 @@ El layout no debe generar scroll horizontal en ningún ancho. Se verifica en 144
 1. Recorrer las 9 rutas (Inicio, Mi salud, una pestaña de Mi salud, Estudios, un detalle, Historial, Documentos, Ayuda y Mi cuenta) en 1440×900, 1024×768 y 390×844. En cada una se revisa que no haya overflow horizontal, que haya un solo `h1`, que no haya objetivos de menos de 44px y que no haya errores de JS.
 2. Revisar los estados vacíos de Inicio, Estudios, Documentos y Mi salud.
 3. Probar con movimiento reducido.
-4. Probar con el tamaño de texto "Grande".
+4. Probar con letra Grande y Muy grande, y con contraste Alto. No debe haber overflow ni textos superpuestos, y las cinco etiquetas de la bottomnav tienen que entrar.
 5. Usar solo datos ficticios. Nunca cuentas médicas reales.
 6. Al cambiar CSS o JS, subir el `?v=` correspondiente en `index.html`.

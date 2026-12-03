@@ -201,6 +201,16 @@
   };
 
   /* ---------- Acciones globales ---------- */
+  /* «No soy yo»: cierra la sesión del Portal y vuelve a Google mostrando la lista de cuentas. */
+  P.actions['switch-account'] = async () => {
+    try {
+      const response = await fetch(P.agent.base() + '/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
+      if (!response.ok) throw new Error('LOGOUT_FAILED');
+    } catch { P.toast('No pudimos cambiar de cuenta. Volvé a intentar.', { tone: 'danger' }); return; }
+    P.applyIdentity('google', null);
+    try { localStorage.setItem('pp_auth_changed', String(Date.now()) + Math.random()); } catch {}
+    P.identityChanged = true; location.href = '/api/auth/google/start?cuenta=elegir';
+  };
   P.actions.logout = async () => {
     const ok = await P.confirm({ title: '¿Cerrar sesión?', text: 'Vas a tener que ingresar de nuevo para volver a entrar.', confirmLabel: 'Cerrar sesión' });
     if (!ok) return;

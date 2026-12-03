@@ -20,7 +20,10 @@
   /* =====================================================================
      INICIO
      ===================================================================== */
-  S.inicio = function () {
+  S.inicio = function (r) {
+    // Recién ingresado con Google (?ingreso=1): mostrar con qué cuenta se entró. En ese momento no se suma la invitación de comodidad.
+    const justIn = !!(r && r.query.get('ingreso') && P.authMode === 'google' && P.googleUser);
+    if (justIn) queueMicrotask(() => history.replaceState(null, '', '#/inicio'));
     const studies = P.studies();
     const sources = Array.from(new Set(studies.map((s) => s.inst))).filter((id) => id !== 'yo');
     const name = P.firstName();
@@ -28,7 +31,7 @@
     const sub = studies.length
       ? '<span class="num">' + P.plural(studies.length, 'estudio', 'estudios') + '</span>' + (sources.length ? ' de ' + P.plural(sources.length, 'institución', 'instituciones') : '') + ', ' + where + '.'
       : 'Acá vas a tener tus estudios de distintas instituciones, juntos y con su origen.';
-    const head = '<header class="home-head"><h1 class="page-title" tabindex="-1">' + (name ? 'Hola, ' + P.esc(name) : P.greeting()) + '</h1><p class="page-sub">' + sub + '</p></header>' + comfortCard();
+    const head = '<header class="home-head"><h1 class="page-title" tabindex="-1">' + (name ? 'Hola, ' + P.esc(name) : P.greeting()) + '</h1><p class="page-sub">' + sub + '</p></header>' + (justIn ? whoCard() : comfortCard());
 
     if (!studies.length) {
       return { title: 'Inicio', html: head + bringPanel(true) +
@@ -48,6 +51,18 @@
         perInst.map((x) => { const i = P.inst(x[0]); return '<li><a class="src-row" href="#/estudios" data-action="est-inst-go" data-id="' + i.id + '">' + P.mono(i.id, 'md') + '<span class="src-row-t"><b>' + P.esc(i.name) + '</b><span>' + P.esc(i.kind) + '</span></span><span class="src-row-n num">' + P.plural(x[1], 'estudio', 'estudios') + '</span></a></li>'; }).join('') +
         '</ul></section>' : '') +
       '</div><aside class="home-side">' + bringPanel(false) + '</aside></div>' };
+  };
+  /* Después de ingresar con Google: confirma la cuenta. Protege a quien comparte la computadora con otra sesión de Google abierta. */
+  function whoCard() {
+    const name = P.userName() || String(P.googleUser.displayName || '').trim(), mail = P.googleUser.email || '';
+    return '<section class="who" role="status" aria-labelledby="h-who">' + ic('user', 22) + '<div class="who-t"><h2 class="sec-title" id="h-who">Entraste como ' + P.esc(name || mail) + '</h2>' +
+      (name && mail ? '<p class="muted">' + P.esc(mail) + '</p>' : '') + '</div>' +
+      '<div class="who-a"><button type="button" class="btn btn-secondary btn-sm" data-action="who-ok">Sí, soy yo</button>' +
+      '<button type="button" class="btn btn-ghost btn-sm" data-action="switch-account">No soy yo, cambiar de cuenta</button></div></section>';
+  }
+  A['who-ok'] = () => {
+    const card = document.querySelector('.who'); if (card) card.remove();
+    const h = document.querySelector('#view h1'); if (h) h.focus({ preventScroll: true });
   };
   /* Primera visita: invitación a elegir el tamaño de letra, sin etiquetar a nadie por su edad.
      Desaparece al elegir un tamaño o al tocar «Así está bien»; después vive en Mi cuenta. */

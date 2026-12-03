@@ -184,6 +184,8 @@
         : (error ? notice(loginMessage(error)) : '') +
           '<a class="gbtn" href="/api/auth/google/start" data-google-start>' + googleG + '<span class="gbtn-label">Continuar con Google</span></a>' +
           '<p class="sr-only" id="gbtn-status" role="status" aria-live="polite"></p>' +
+          // Qué va a pasar en Google, para que nadie se sorprenda si aparece una pantalla en otro formato.
+          '<p class="auth-next">' + ic('info', 18) + '<span>Si Google te lo pide, tocá tu nombre y después «Continuar». Volvés solo a tus estudios.</span></p>' +
           '<p class="auth-check">' + ic('check', 18) + '<span>No necesitás registrarte. Si tenés Gmail, ya tenés cuenta.</span></p>' +
           '<details class="auth-noacc"><summary>¿No tenés una cuenta de Google?</summary><div class="auth-noacc-b">' +
           '<p>Podés crear una gratis en el sitio oficial de Google. Te sirve también para otros servicios, como Gmail, y podés usar el correo electrónico que ya tenés.</p>' +
@@ -246,7 +248,7 @@
       if (g.classList.contains('is-busy')) { e.preventDefault(); return; }
       g.classList.add('is-busy'); g.setAttribute('aria-disabled', 'true');
       g.querySelector('.gbtn-label').textContent = 'Abriendo Google…';
-      document.getElementById('gbtn-status').textContent = 'Te estamos llevando a Google para que elijas tu cuenta.';
+      document.getElementById('gbtn-status').textContent = 'Te estamos llevando a Google.';
       // Si la navegación no ocurre (sin conexión, bloqueo del navegador), el botón vuelve a estar disponible.
       setTimeout(resetGoogleButton, 15000);
     });

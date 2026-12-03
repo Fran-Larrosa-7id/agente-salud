@@ -554,6 +554,14 @@
 .gbtn.is-busy { cursor: progress; background: #f8f9fa; }
 .gbtn.is-busy::after { content: ''; width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid #747775; border-right-color: transparent; animation: spin 700ms linear infinite; }
 
+.auth-next { display: flex; gap: 8px; align-items: flex-start; max-width: 46ch; margin-top: 14px; font-size: 1rem; color: var(--text); }
+.auth-next .i { flex-shrink: 0; margin-top: 3px; color: var(--teal-ink); }
+/* Inicio recién ingresado: con qué cuenta de Google se entró. */
+.who { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 18px; margin: -8px 0 32px; padding: 18px 22px; border-radius: var(--r-lg); background: var(--sky); border: 1px solid #cfe3f0; }
+.who > .i { flex-shrink: 0; color: var(--info-ink); }
+.who-t { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+.who-t .muted { margin-top: 2px; }
+.who-a { display: flex; flex-wrap: wrap; gap: 8px; }
 .auth-check { display: flex; gap: 8px; align-items: flex-start; margin-top: 16px; font-size: 1rem; color: var(--text); }
 .auth-check .i { margin-top: 3px; color: var(--success-ink); }
 
@@ -728,6 +736,9 @@
 }
 @media (max-width: 760px) {
   .comfort { margin: -4px 0 28px; padding: 18px 16px; }
+  .who { margin: -4px 0 28px; padding: 18px 16px; }
+  .who-a, .who-a .btn { width: 100%; }
+  .who-a .btn { white-space: normal; }
   .comfort-a, .comfort .seg { width: 100%; }
   /* En celular el «Aa» va arriba de la etiqueta: entran las tres opciones aun con letra muy grande. */
   .comfort .seg-btn, .set-row .seg-btn { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 2px; min-height: 60px; padding: 6px 4px; white-space: normal; line-height: 1.15; text-align: center; }

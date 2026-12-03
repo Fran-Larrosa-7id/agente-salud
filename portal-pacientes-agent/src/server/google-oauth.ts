@@ -15,7 +15,7 @@ export class GoogleOAuth {
   private keys = new Map<string, KeyObject>();
   private keysUntil = 0;
   constructor(readonly config: GoogleConfig, private readonly transport: typeof fetch = fetch) {}
-  authorization(attempt: { state: string; nonce: string; verifier: string; drive: boolean; loginHint?: string }): string {
+  authorization(attempt: { state: string; nonce: string; verifier: string; drive: boolean; loginHint?: string; chooseAccount?: boolean }): string {
     const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
     const params: Record<string, string> = {
       client_id: this.config.clientId, redirect_uri: this.config.redirectUri, response_type: 'code',
@@ -24,8 +24,10 @@ export class GoogleOAuth {
       code_challenge: createHash('sha256').update(attempt.verifier).digest('base64url'), code_challenge_method: 'S256',
       include_granted_scopes: attempt.drive ? 'true' : 'false',
     };
+    // Ingreso: sin `prompt`, Google sigue directo con la cuenta abierta si la persona ya autorizó el Portal
+    // (menos pantallas para quien no se maneja con la tecnología). La lista de cuentas se pide solo con «Cambiar de cuenta».
     if (attempt.drive) { params.access_type = 'offline'; params.prompt = 'consent'; }
-    else params.prompt = 'select_account';
+    else if (attempt.chooseAccount) params.prompt = 'select_account';
     if (attempt.loginHint) params.login_hint = attempt.loginHint;
     url.search = new URLSearchParams(params).toString(); return url.href;
   }

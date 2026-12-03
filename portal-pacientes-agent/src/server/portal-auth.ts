@@ -22,6 +22,15 @@ export function requestOrigin(req: RequestLike, config?: Config): string | null 
   try { return new URL(`${isSecureRequest(req) ? 'https' : 'http'}://${req.headers.host}`).origin; } catch { return null; }
 }
 const cookie = (req: RequestLike, name: string) => new RegExp('(?:^|;\\s*)' + name + '=([a-f0-9]{64})(?:;|$)').exec(req.headers.cookie || '')?.[1] || '';
+/** Cuenta de Google con la que se ingresó por última vez en este dispositivo: se le sugiere a Google (login_hint)
+ *  para que entre con esa y no con otra sesión abierta en el navegador (por ejemplo, la de un familiar). */
+const ACCOUNT_COOKIE = 'portal_account';
+const EMAIL = /^[^\s@;,]{1,64}@[^\s@;,]{1,190}$/;
+const rememberedAccount = (req: RequestLike) => {
+  const raw = /(?:^|;\s*)portal_account=([^;]{1,400})(?:;|$)/.exec(req.headers.cookie || '')?.[1];
+  if (!raw) return undefined;
+  try { const email = decodeURIComponent(raw); return EMAIL.test(email) ? email : undefined; } catch { return undefined; }
+};
 
 export function installPortalAuth(
   app: Express, config: Config, manager: JobManager, google?: GoogleServices,
@@ -84,7 +93,10 @@ export function installPortalAuth(
       const job = purpose === 'drive' && typeof req.query.job === 'string' ? manager.getForOwner(req.query.job, user!.id) : undefined;
       google!.db.putOAuth(hash(state).toString('hex'), hash(binder).toString('hex'), { purpose, nonce, verifier, ...(purpose === 'drive' ? { ownerId: user!.id, sessionHash: key(req), jobId: job?.id } : {}) });
       res.cookie('portal_oauth', binder, { httpOnly: true, secure: isSecureRequest(req, config), sameSite: 'lax', path: '/api/auth/google/callback', maxAge: 600_000 });
-      res.redirect(303, google!.oauth.authorization({ state, nonce, verifier, drive: purpose === 'drive', loginHint: purpose === 'drive' ? user!.email : undefined }));
+      // «Cambiar de cuenta» (?cuenta=elegir) muestra la lista de Google y no sugiere la cuenta recordada.
+      const chooseAccount = purpose === 'login' && req.query.cuenta === 'elegir';
+      const loginHint = purpose === 'drive' ? user!.email : chooseAccount ? undefined : rememberedAccount(req);
+      res.redirect(303, google!.oauth.authorization({ state, nonce, verifier, drive: purpose === 'drive', loginHint, chooseAccount }));
     };
     app.get('/api/auth/google/start', begin('login'));
     app.get('/api/drive/connect', begin('drive'));
@@ -119,7 +131,10 @@ export function installPortalAuth(
         google!.db.revokeSession(key(req));
         if (current && current.id !== user.id) await Promise.all(manager.activeJobs().filter(job => job.ownerUserId === current.id).map(job => manager.cancel(job.id)));
         const token = randomBytes(32).toString('hex'); google!.db.createSession(hash(token).toString('hex'), user.id, Date.now() + ttl);
-        res.cookie('portal_session', token, { ...sessionCookie(req), maxAge: ttl }); res.redirect(303, '/#/inicio');
+        res.cookie('portal_session', token, { ...sessionCookie(req), maxAge: ttl });
+        if (EMAIL.test(identity.email)) res.cookie(ACCOUNT_COOKIE, identity.email, { httpOnly: true, secure: isSecureRequest(req, config), sameSite: 'lax', path: '/api/auth/google/start', maxAge: 365 * 24 * 3600_000 });
+        // `ingreso=1`: Inicio muestra con qué cuenta se entró y ofrece cambiarla.
+        res.redirect(303, '/#/inicio?ingreso=1');
       } catch (error) {
         const code = error instanceof CloudError && error.code === 'SESSION_EXPIRED' ? 'SESSION_EXPIRED' : 'GOOGLE_ACCESS_DENIED';
         res.redirect(303, purpose === 'drive' && code !== 'SESSION_EXPIRED' ? '/#/perfil?drive=GOOGLE_ACCESS_DENIED' : '/#/login?error=' + code);

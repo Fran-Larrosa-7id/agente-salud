@@ -40,7 +40,8 @@ async function fixture(proxyPort?: number, configuredOrigin?: string) {
     assert.equal(new URL(start.url).searchParams.get('scope'), 'openid email profile');
     assert.equal(new URL(start.url).searchParams.get('code_challenge_method'), 'S256');
     const response = await api(start.callback, start.oauthCookie);
-    assert.equal(response.headers.get('location'), '/#/inicio');
+    assert.equal(new URL(start.url).searchParams.get('prompt'), null, 'el ingreso no fuerza la lista de cuentas de Google');
+    assert.equal(response.headers.get('location'), '/#/inicio?ingreso=1');
     const full = response.headers.getSetCookie().find(item => item.startsWith('portal_session='))!;
     assert.match(full, /HttpOnly/); assert.equal(/; Secure(?:;|$)/.test(full), config.publicBaseUrl!.startsWith('https:')); assert.match(full, /SameSite=Lax/);
     const cookie = full.split(';')[0];
@@ -160,8 +161,28 @@ test('OAuth state is cookie-bound, short-lived, one-use and cancellation creates
     const cancelled = await f.begin('/api/auth/google/start');
     assert.match((await f.api(cancelled.callback.replace(/code=[^&]+/, 'error=access_denied'), cancelled.oauthCookie)).headers.get('location')!, /GOOGLE_ACCESS_DENIED/);
     assert.equal(f.google.db.sql.prepare('SELECT count(*) AS n FROM sessions').get()!.n, 0);
-    const valid = await f.begin('/api/auth/google/start'); const callback = await f.api(valid.callback, valid.oauthCookie); assert.equal(callback.headers.get('location'), '/#/inicio');
+    const valid = await f.begin('/api/auth/google/start'); const callback = await f.api(valid.callback, valid.oauthCookie); assert.equal(callback.headers.get('location'), '/#/inicio?ingreso=1');
     assert.match((await f.api(valid.callback, valid.oauthCookie)).headers.get('location')!, /GOOGLE_ACCESS_DENIED/);
+  } finally { await f.close(); }
+});
+
+test('Sign-in suggests the account last used on this device and «Cambiar de cuenta» shows the account list', async () => {
+  const f = await fixture();
+  try {
+    const first = await f.begin('/api/auth/google/start', 'account-A');
+    assert.equal(new URL(first.url).searchParams.get('login_hint'), null);
+    const done = await f.api(first.callback, first.oauthCookie);
+    const remembered = done.headers.getSetCookie().find(item => item.startsWith('portal_account='))!;
+    assert.match(remembered, /HttpOnly/); assert.match(remembered, /Path=\/api\/auth\/google\/start/); assert.match(remembered, /SameSite=Lax/);
+    const device = remembered.split(';')[0];
+    const again = new URL((await f.api('/api/auth/google/start', device)).headers.get('location')!);
+    assert.equal(again.searchParams.get('login_hint'), 'account-A@example.test');
+    assert.equal(again.searchParams.get('prompt'), null);
+    const change = new URL((await f.api('/api/auth/google/start?cuenta=elegir', device)).headers.get('location')!);
+    assert.equal(change.searchParams.get('prompt'), 'select_account');
+    assert.equal(change.searchParams.get('login_hint'), null);
+    const forged = new URL((await f.api('/api/auth/google/start', 'portal_account=' + encodeURIComponent('x@y.test&prompt=none'))).headers.get('location')!);
+    assert.equal(forged.searchParams.get('prompt'), null, 'un valor raro en la cookie no agrega parámetros');
   } finally { await f.close(); }
 });
 

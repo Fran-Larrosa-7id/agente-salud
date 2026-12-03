@@ -19,7 +19,7 @@ export class MockGoogle {
   readonly sessions = new Map<string, Upload>();
   readonly codes = new Map<string, Record<string, unknown>>();
   readonly calls: { method: string; url: string; chunkBytes: number }[] = [];
-  refreshCount = 0; invalidGrant = false; quota = false; failTransfers = false; failList = false; loseResponseOnce = false; metadataMismatch = false;
+  refreshCount = 0; omitRefreshToken = false; invalidGrant = false; quota = false; failTransfers = false; failList = false; loseResponseOnce = false; metadataMismatch = false;
   maxChunk = 0; uploadStarts = 0; private sequence = 0;
   claims(nonce: string, sub = 'account-A', extra: Record<string, unknown> = {}) {
     return { iss: 'https://accounts.google.com', aud: 'synthetic-client', sub, email: sub + '@example.test', email_verified: true,
@@ -54,7 +54,7 @@ export class MockGoogle {
       const claims = this.codes.get(params.get('code')!);
       if (!claims || createHash('sha256').update(params.get('code_verifier') || '').digest('base64url') !== claims.challenge) return this.json({ error: 'invalid_grant' }, 400);
       this.codes.delete(params.get('code')!);
-      return this.json({ access_token: 'access-' + claims.sub, refresh_token: claims.drive ? 'refresh-' + claims.sub : undefined,
+      return this.json({ access_token: 'access-' + claims.sub, refresh_token: claims.drive && !this.omitRefreshToken ? 'refresh-' + claims.sub : undefined,
         id_token: this.jwt(claims), scope: 'openid email profile' + (claims.drive ? ' ' + DRIVE_SCOPE : ''), expires_in: 3600, token_type: 'Bearer' });
     }
     if (!token) return this.json({}, 401);

@@ -128,6 +128,12 @@ export function installPortalAuth(
           return void res.redirect(303, '/#/perfil?drive=connected');
         }
         const user = google!.db.upsertUser(identity.sub, identity.email, identity.name);
+        // Drive en el mismo ingreso. Con token de renovación (la persona acaba de aceptar la pantalla de permisos, que incluye Drive)
+        // queda conectado. Sin él, solo se renueva el acceso de un Drive ya conectado: nunca reconecta uno desconectado o a reconectar.
+        if (tokens.scope?.split(' ').includes(DRIVE_SCOPE)) {
+          if (tokens.refreshToken) { google!.drive.forgetAuthorization(user.id); google!.db.saveCredentials(user.id, tokens); }
+          else if (google!.db.connection(user.id).status === 'connected') google!.db.saveCredentials(user.id, tokens);
+        }
         google!.db.revokeSession(key(req));
         if (current && current.id !== user.id) await Promise.all(manager.activeJobs().filter(job => job.ownerUserId === current.id).map(job => manager.cancel(job.id)));
         const token = randomBytes(32).toString('hex'); google!.db.createSession(hash(token).toString('hex'), user.id, Date.now() + ttl);

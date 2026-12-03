@@ -37,7 +37,8 @@ async function fixture(proxyPort?: number, configuredOrigin?: string) {
   }
   async function login(sub: string) {
     const start = await begin('/api/auth/google/start', sub);
-    assert.equal(new URL(start.url).searchParams.get('scope'), 'openid email profile');
+    assert.equal(new URL(start.url).searchParams.get('scope'), 'openid email profile ' + DRIVE_SCOPE, 'el ingreso pide Drive para mostrar una sola pantalla de permisos');
+    assert.equal(new URL(start.url).searchParams.get('hl'), 'es-419');
     assert.equal(new URL(start.url).searchParams.get('code_challenge_method'), 'S256');
     const response = await api(start.callback, start.oauthCookie);
     assert.equal(new URL(start.url).searchParams.get('prompt'), null, 'el ingreso no fuerza la lista de cuentas de Google');
@@ -46,7 +47,7 @@ async function fixture(proxyPort?: number, configuredOrigin?: string) {
     assert.match(full, /HttpOnly/); assert.equal(/; Secure(?:;|$)/.test(full), config.publicBaseUrl!.startsWith('https:')); assert.match(full, /SameSite=Lax/);
     const cookie = full.split(';')[0];
     const session = await (await api('/api/auth/session', cookie)).json() as { user: { id: string }; drive: string };
-    assert.equal(session.drive, 'disconnected');
+    assert.equal(session.drive, 'connected', 'el primer ingreso deja Drive conectado');
     return { cookie, id: session.user.id };
   }
   async function connect(sub: string, cookie: string) {
@@ -138,7 +139,7 @@ test('Google mode fails closed, ignores forged proxy headers and never enables p
     assert.equal((await f.api('/api/auth/login', '', 'POST', { username: '1234', password: '1234' })).status, 404);
     assert.equal((await f.api('/api/health')).status, 401);
     const denied = await fetch(f.base + '/api/auth/logout', { method: 'POST', headers: { Origin: 'https://attacker.test', 'x-forwarded-host': 'portal.test' } }); assert.equal(denied.status, 403);
-    const user = await f.login('account-A');
+    const user = await f.login('account-A'); f.google.db.disconnect(user.id); // cuenta sin Drive
     const data = await (await f.api('/api/auth/session', user.cookie)).text();
     assert.ok(!/refreshToken|accessToken|googleSub|synthetic-client-secret/.test(data));
     assert.deepEqual(Object.keys(JSON.parse(data).user).sort(), ['displayName', 'email', 'id']);
@@ -186,6 +187,21 @@ test('Sign-in suggests the account last used on this device and «Cambiar de cue
   } finally { await f.close(); }
 });
 
+test('Sign-in grants Drive only with a fresh consent and never reconnects a disconnected Drive', async () => {
+  const f = await fixture();
+  try {
+    const user = await f.login('account-A');
+    assert.equal(f.google.db.credentials(user.id)?.refreshToken, 'refresh-account-A');
+    f.mock.omitRefreshToken = true; // Google no repite el token de renovación a quien ya autorizó
+    const again = await f.begin('/api/auth/google/start', 'account-A'); await f.api(again.callback, again.oauthCookie);
+    assert.equal(f.google.db.connection(user.id).status, 'connected');
+    assert.equal(f.google.db.credentials(user.id)?.refreshToken, 'refresh-account-A', 'conserva el token de renovación anterior');
+    f.google.db.disconnect(user.id);
+    const afterDisconnect = await f.begin('/api/auth/google/start', 'account-A'); await f.api(afterDisconnect.callback, afterDisconnect.oauthCookie);
+    assert.equal(f.google.db.connection(user.id).status, 'disconnected', 'un ingreso sin consentimiento nuevo no reconecta Drive');
+  } finally { await f.close(); }
+});
+
 test('Disconnect discards unreadable credentials and truthfully reports that Google revocation was not confirmed', async () => {
   const f = await fixture();
   try {
@@ -221,7 +237,7 @@ test('A/B isolation covers every job API, SSE, desktop HTML, busy response and l
 test('Logout during Drive consent cannot resurrect credentials; expired sessions stop SSE before the next event', { timeout: 15000 }, async () => {
   const f = await fixture();
   try {
-    const a = await f.login('account-A'); const pending = await f.begin('/api/drive/connect', 'account-A', a.cookie);
+    const a = await f.login('account-A'); f.google.db.disconnect(a.id); const pending = await f.begin('/api/drive/connect', 'account-A', a.cookie);
     await f.api('/api/auth/logout', a.cookie, 'POST');
     assert.match((await f.api(pending.callback, a.cookie + '; ' + pending.oauthCookie)).headers.get('location')!, /SESSION_EXPIRED/);
     assert.equal(f.google.db.credentials(a.id), null);

@@ -17,16 +17,19 @@ export class GoogleOAuth {
   constructor(readonly config: GoogleConfig, private readonly transport: typeof fetch = fetch) {}
   authorization(attempt: { state: string; nonce: string; verifier: string; drive: boolean; loginHint?: string; chooseAccount?: boolean }): string {
     const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+    // El ingreso también pide Drive (drive.file): así la persona ve una sola pantalla de permisos en toda la vida de la cuenta,
+    // en vez de una al entrar y otra al conectar Drive. `hl=es-419`: las pantallas de Google en español latinoamericano.
     const params: Record<string, string> = {
       client_id: this.config.clientId, redirect_uri: this.config.redirectUri, response_type: 'code',
-      scope: 'openid email profile' + (attempt.drive ? ' ' + DRIVE_SCOPE : ''),
+      scope: 'openid email profile ' + DRIVE_SCOPE,
       state: attempt.state, nonce: attempt.nonce,
       code_challenge: createHash('sha256').update(attempt.verifier).digest('base64url'), code_challenge_method: 'S256',
-      include_granted_scopes: attempt.drive ? 'true' : 'false',
+      include_granted_scopes: 'true', access_type: 'offline', hl: 'es-419',
     };
     // Ingreso: sin `prompt`, Google sigue directo con la cuenta abierta si la persona ya autorizó el Portal
     // (menos pantallas para quien no se maneja con la tecnología). La lista de cuentas se pide solo con «Cambiar de cuenta».
-    if (attempt.drive) { params.access_type = 'offline'; params.prompt = 'consent'; }
+    // Reconectar Drive (`drive`) sigue forzando el consentimiento para obtener un token de renovación nuevo.
+    if (attempt.drive) params.prompt = 'consent';
     else if (attempt.chooseAccount) params.prompt = 'select_account';
     if (attempt.loginHint) params.login_hint = attempt.loginHint;
     url.search = new URLSearchParams(params).toString(); return url.href;

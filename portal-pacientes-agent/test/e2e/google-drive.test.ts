@@ -14,7 +14,7 @@ import { testBrowserChannel } from '../browser-channel.js';
 import { googleTestConfig, MockGoogle } from '../google-helpers.js';
 import { GoogleDriveStorage } from '../../src/storage/google-drive.js';
 
-test('Google + Drive UI: separate consent, server upload, second browser, A/B/A isolation and legacy preservation', { timeout: 90000 }, async () => {
+test('Google + Drive UI: single consent, server upload, second browser, A/B/A isolation and legacy preservation', { timeout: 90000 }, async () => {
   const config = googleTestConfig(), mock = new MockGoogle(), google = createGoogleServices(config, mock.fetch)!;
   google.drive = new GoogleDriveStorage(google.db, google.oauth, mock.fetch, async () => {});
   const manager = new JobManager({ config, providers: PROVIDERS, storage: google.drive, runnerFactory: fakeRunnerFactory({ loginDelayMs: 300, stepMs: 40 }), log: silentLogger });
@@ -45,7 +45,8 @@ test('Google + Drive UI: separate consent, server upload, second browser, A/B/A 
     const identity = { sub: 'account-A' }; const { page, context } = await patient(identity, 1280);
     assert.equal(await page.locator('#dni').count(), 0);
     await page.evaluate(() => localStorage.setItem('portal_pacientes_v1', JSON.stringify({ version: 2, studies: [{ id: 'unassigned-legacy' }] })));
-    await page.goto(base + '/#/perfil'); await page.getByRole('link', { name: 'Conectar mi Google Drive' }).click();
+    // Una sola pantalla de permisos: el ingreso ya conecta Drive, sin el paso «Conectar mi Google Drive».
+    await page.goto(base + '/#/perfil'); assert.equal(await page.getByRole('link', { name: 'Conectar mi Google Drive' }).count(), 0);
     await page.waitForSelector('text=Conectado');
     const artifactRequests: string[] = [];
     page.on('request', req => { if (/\/api\/imports\/[^/]+\/files\//.test(req.url())) artifactRequests.push(req.url()); });

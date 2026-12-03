@@ -86,134 +86,6 @@
   A['est-inst-go'] = (el, e) => { e.preventDefault(); Object.assign(est, { q: '', type: 'todos', year: 'todos', inst: el.dataset.id, sort: 'desc' }); location.hash = '#/estudios'; };
 
   /* =====================================================================
-     MI SALUD
-     ===================================================================== */
-  const SALUD_TABS = [
-    ['resumen', 'Resumen'],
-    ['antecedentes', 'Enfermedades y cirugías'],
-    ['alergias', 'Alergias'],
-    ['medicacion', 'Medicación'],
-    ['vacunas', 'Vacunas'],
-  ];
-
-  S.salud = function (r) {
-    const tab = SALUD_TABS.some((t) => t[0] === r.parts[1]) ? r.parts[1] : 'resumen';
-    const counts = { antecedentes: P.db.conditions.length, alergias: P.db.allergies.length, medicacion: P.activeMeds().length, vacunas: P.db.vaccines.length };
-    const tabs =
-      '<div class="tabs" role="tablist" aria-label="Categorías de Mi salud">' +
-      SALUD_TABS.map((t) =>
-        '<a class="tab" role="tab" href="#/salud/' + t[0] + '" aria-selected="' + (t[0] === tab) + '"' + (t[0] === tab ? ' aria-current="page"' : '') + '>' + t[1] +
-        (counts[t[0]] ? ' <span class="tab-count num">' + counts[t[0]] + '</span>' : '') + '</a>'
-      ).join('') + '</div>';
-
-    if (!counts.antecedentes && !counts.alergias && !P.db.meds.length && !counts.vacunas) {
-      return { title: 'Mi salud', html: pageHead('Mi salud', 'Tus alergias, medicación, vacunas, enfermedades y cirugías previas, con el origen de cada dato.') +
-        P.empty({ icon: 'heart', title: 'Tu ficha de salud todavía está vacía', text: 'Acá se van a juntar tus alergias, medicación, vacunas, enfermedades y cirugías previas. Por ahora, las instituciones que conectaste envían estudios, no estos datos.', action: '<a class="btn btn-secondary" href="#/estudios">' + ic('flask', 20) + 'Ver mis estudios</a>' }) };
-    }
-    const body = { resumen: saludResumen, antecedentes: saludAntecedentes, alergias: saludAlergias, medicacion: saludMedicacion, vacunas: saludVacunas }[tab]();
-    const title = tab === 'resumen' ? 'Mi salud' : SALUD_TABS.find((t) => t[0] === tab)[1] + ' · Mi salud';
-    return {
-      title,
-      html: pageHead('Mi salud', 'Tu información médica organizada, con el origen de cada dato.') + tabs + '<div class="tab-panel" role="tabpanel">' + body + '</div>',
-    };
-  };
-
-  function saludResumen() {
-    // Origen: solo quienes aportaron datos de salud (los estudios no cuentan acá).
-    const healthData = [].concat(P.db.allergies, P.db.conditions, P.db.meds, P.db.vaccines);
-    const sources = Array.from(new Set(healthData.map((x) => x.inst).filter((id) => id && id !== 'yo')));
-    const declared = healthData.some((x) => x.inst === 'yo');
-    const rows = [
-      ['alergias', 'alert', 'Alergias', P.db.allergies, (a) => a.name, 'Todavía no hay alergias registradas.', 'registrada', 'registradas'],
-      ['antecedentes', 'clipboard', 'Enfermedades y cirugías previas', P.db.conditions, (c) => c.name, 'Todavía no hay enfermedades ni cirugías registradas.', 'registrada', 'registradas'],
-      ['medicacion', 'pill', 'Medicación actual', P.activeMeds(), (m) => m.name + ' ' + m.dose, 'No hay medicación activa registrada.', 'activa', 'activas'],
-      ['vacunas', 'syringe', 'Vacunas', P.db.vaccines, (v) => v.name, 'Todavía no hay vacunas registradas.', 'aplicada', 'aplicadas'],
-    ];
-    return (
-      '<div class="salud-grid">' +
-      '<ul class="list hrows" aria-label="Resumen de tu salud">' + rows.map((x) => {
-        const list = x[3];
-        const peek = list.slice(0, 3).map((it) => P.esc(x[4](it))).join(', ') + (list.length > 3 ? ' y ' + (list.length - 3) + ' más' : '');
-        return '<li><a class="hrow' + (list.length ? '' : ' is-empty') + '" href="#/salud/' + x[0] + '">' +
-          '<span class="ty ty-' + x[0] + '" aria-hidden="true">' + ic(x[1], 20) + '</span>' +
-          '<span class="hrow-main"><span class="hrow-t">' + x[2] + '</span><span class="hrow-s">' + (list.length ? peek : x[5]) + '</span></span>' +
-          (list.length ? '<span class="hrow-n"><span class="num">' + list.length + '</span> ' + (list.length === 1 ? x[6] : x[7]) + '</span>' : '') +
-          ic('chevron-right', 20, 'chev') + '</a></li>';
-      }).join('') + '</ul>' +
-      '<aside class="salud-aside">' +
-      '<section class="panel"><h2 class="sec-title">¿De dónde viene esta información?</h2>' +
-      '<p class="muted mt-2">Cada dato muestra la institución que lo registró. Así sabés siempre a quién consultar.</p>' +
-      '<ul class="source-list">' + sources.map((id) => {
-        const i = P.inst(id);
-        return '<li>' + P.mono(id, 'md') + '<span><b>' + P.esc(i.name) + '</b><span>' + P.esc(i.kind) + '</span></span></li>';
-      }).join('') +
-      (declared ? '<li>' + P.mono('yo', 'md') + '<span><b>Declarado por vos</b><span>Datos que informaste vos</span></span></li>' : '') + '</ul>' +
-      '</section>' +
-      '<p class="side-note">' + ic('info', 18) + '<span>El portal organiza tu información pero no reemplaza la consulta.' + (sources.length ? ' Si un dato que registró una institución está mal, avisale a esa institución.' : '') + '</span></p>' +
-      '</aside></div>'
-    );
-  }
-
-  const noData = (icon, title, text) => P.empty({ icon, title, text });
-
-  function saludAntecedentes() {
-    if (!P.db.conditions.length) return noData('clipboard', 'No hay enfermedades ni cirugías registradas', 'Cuando una institución registre una enfermedad, una cirugía o una enfermedad de tu familia, la vas a ver acá con su origen.');
-    return (
-      '<p class="panel-intro">Enfermedades, cirugías y enfermedades de tu familia registradas por tus instituciones o informados por vos.</p>' +
-      '<ul class="info-list">' + P.db.conditions.map((c) => {
-        const related = c.related.map((id) => P.study(id)).filter(Boolean);
-        return (
-          '<li class="info-item"><span class="ty ty-antecedentes" aria-hidden="true">' + ic('clipboard', 20) + '</span><div class="info-main">' +
-          '<div class="info-top"><h2 class="info-name">' + P.esc(c.name) + '</h2>' + P.badge('neutral', c.category) + '</div>' +
-          '<dl class="facts">' + (c.since ? '<div><dt>Diagnosticado</dt><dd class="num">' + c.since + '</dd></div>' : '') +
-          '<div><dt>Observaciones</dt><dd>' + P.esc(c.note) + '</dd></div></dl>' +
-          (related.length ? '<p class="related">Documentación asociada: ' + related.map((s) => '<a class="link" href="#/estudios/' + s.id + '">' + ic('file', 16) + P.esc(P.studyName(s)) + ', <span class="num">' + P.fmt(s.date) + '</span></a>').join('') + '</p>' : '') +
-          P.prov(c.inst, c.date) +
-          '</div></li>'
-        );
-      }).join('') + '</ul>'
-    );
-  }
-
-  function saludAlergias() {
-    if (!P.db.allergies.length) return noData('alert', 'No hay alergias registradas', 'Si tenés alguna alergia, contásela a tu profesional de salud para que quede registrada.');
-    return (
-      '<div class="callout callout-warm">' + ic('info', 20) + '<p>Mostrá esta información a cualquier profesional que te atienda, sobre todo antes de recibir un medicamento nuevo.</p></div>' +
-      '<ul class="info-list">' + P.db.allergies.map((a) =>
-        '<li class="info-item info-allergy"><span class="ty ty-alergias" aria-hidden="true">' + ic('alert', 20) + '</span><div class="info-main">' +
-        '<div class="info-top"><h2 class="info-name">' + P.esc(a.name) + '</h2>' + P.badge('warning', 'Alergia', 'alert') + '</div>' +
-        '<dl class="facts"><div><dt>Tipo</dt><dd>' + P.esc(a.type) + '</dd></div><div><dt>Reacción registrada</dt><dd>' + P.esc(a.reaction) + '</dd></div></dl>' +
-        P.prov(a.inst, a.date) + '</div></li>'
-      ).join('') + '</ul>' +
-      '<p class="muted mt-4">¿Falta alguna alergia? Contásela a tu profesional de salud para que quede registrada.</p>'
-    );
-  }
-
-  function saludMedicacion() {
-    const act = P.activeMeds(), past = P.pastMeds();
-    if (!act.length && !past.length) return noData('pill', 'No hay medicación registrada', 'Las indicaciones que registren tus instituciones van a aparecer acá, con quién las indicó y desde cuándo.');
-    return (
-      '<section aria-labelledby="h-med-act"><h2 class="section-h" id="h-med-act">Medicación actual <span class="num">' + act.length + '</span></h2>' +
-      (act.length ? '<ul class="info-list">' + act.map((m) => P.medRow(m)).join('') + '</ul>' : '<p class="muted">No hay medicación activa registrada.</p>') + '</section>' +
-      (past.length ? '<section aria-labelledby="h-med-past" class="mt-8"><h2 class="section-h" id="h-med-past">Medicación anterior <span class="num">' + past.length + '</span></h2>' +
-      '<ul class="info-list info-list-quiet">' + past.map((m) => P.medRow(m)).join('') + '</ul></section>' : '') +
-      '<p class="muted mt-4">No cambies ni suspendas una medicación sin hablar antes con tu profesional de salud.</p>'
-    );
-  }
-
-  function saludVacunas() {
-    if (!P.db.vaccines.length) return noData('syringe', 'No hay vacunas registradas', 'Cuando una institución registre una vacuna aplicada, la vas a ver acá con la dosis y la fecha.');
-    return (
-      '<ul class="info-list">' + P.db.vaccines.map((v) =>
-        '<li class="info-item"><span class="ty ty-vacunas" aria-hidden="true">' + ic('syringe', 20) + '</span><div class="info-main">' +
-        '<div class="info-top"><h2 class="info-name">' + P.esc(v.name) + '</h2>' + P.badge('success', 'Aplicada', 'check') + '</div>' +
-        '<dl class="facts"><div><dt>Dosis</dt><dd>' + P.esc(v.dose) + '</dd></div><div><dt>Fecha</dt><dd class="num">' + P.fmt(v.date) + '</dd></div></dl>' +
-        P.prov(v.inst, v.date) + '</div></li>'
-      ).join('') + '</ul>'
-    );
-  }
-
-  /* =====================================================================
      ESTUDIOS
      ===================================================================== */
   const est = (P.ui.est = P.ui.est || { q: '', type: 'todos', year: 'todos', inst: 'todas', sort: 'desc' });
@@ -364,7 +236,7 @@
   function explainStudy(s, available, isDicomZip) {
     const steps = available
       ? [isDicomZip ? 'Descargalo para llevarlo a tu consulta o dárselo a tu médico.' : 'Abrilo con «Ver documento» y leelo con calma. Podés agrandarlo con los dedos.',
-         'Para mostrárselo a tu médico, abrilo desde el celular en la consulta o tocá «Compartir».',
+         'Para mostrárselo a tu médico, abrilo desde el celular en la consulta o descargalo.',
          s.type === 'laboratorio' ? 'Un valor fuera del rango de referencia no siempre indica un problema. Tu médico lo lee junto con tu historia.' : 'Si algo del informe te preocupa, consultalo con el profesional que pidió el estudio.']
       : ['No tenés que hacer nada. Cuando ' + P.esc(P.inst(s.inst).name) + ' termine, el resultado aparece acá.'];
     return '<section class="card explain" aria-labelledby="h-que">' + cardHead('Qué es este estudio', null, 'h-que') +
@@ -387,7 +259,6 @@
     const available = s.status === 'disponible';
     const doc = P.doc('doc-' + s.id);
     const isDicomZip = !!(s.file && s.file.kind === 'DICOM_ZIP');
-    const shares = P.db.shares.filter((x) => x.studyId === s.id && P.shareStatus(x) === 'activo');
 
     let main = '';
     const driveManage = s.file?.storageBackend === 'google_drive'
@@ -462,11 +333,7 @@
       '<div class="prov-block">' + P.mono(s.inst, 'lg') + '<div><p class="prov-name">' + inst.name + '</p><p class="muted">' + P.instSub(inst) + '</p></div></div>' +
       '<ul class="prov-steps"><li>' + ic('calendar', 18) + '<span>Estudio realizado el <b class="num">' + P.fmt(s.date) + '</b></span></li>' +
       (s.reportDate ? '<li>' + ic('file-check', 18) + '<span>Informe emitido el <b class="num">' + P.fmt(s.reportDate) + '</b></span></li>' : '') +
-      '<li>' + ic(s.importedAt ? 'import' : 'link', 18) + '<span>' + how + '</span></li></ul></section>' +
-      (shares.length
-        ? '<section class="card" aria-labelledby="h-acc">' + cardHead('Accesos activos', null, 'h-acc') +
-          '<ul class="access-list">' + shares.map(accessRow).join('') + '</ul></section>'
-        : '');
+      '<li>' + ic(s.importedAt ? 'import' : 'link', 18) + '<span>' + how + '</span></li></ul></section>';
 
     const html =
       '<nav class="crumbs" aria-label="Ruta"><a href="#/estudios">Estudios</a>' + ic('chevron-right', 16) + '<span aria-current="page">' + P.esc(P.studyName(s)) + '</span></nav>' +
@@ -477,30 +344,13 @@
       (s.studyType ? '<p class="muted">' + P.esc(s.studyType) + ' · Documento PDF original</p>' : '') + '</div></div>' +
       (available
         ? '<div class="detail-actions">' +
-          '<button type="button" class="btn ' + (isDicomZip ? 'btn-primary' : 'btn-secondary') + '" data-action="doc-download" data-id="doc-' + s.id + '">' + ic('download', 18) + '<span>' + (isDicomZip ? 'Descargar estudio original' : 'Descargar') + '</span></button>' +
-          '<button type="button" class="btn btn-accent" data-action="share" data-id="' + s.id + '">' + ic('share', 18) + '<span>Compartir</span></button></div>'
+          '<button type="button" class="btn ' + (isDicomZip ? 'btn-primary' : 'btn-secondary') + '" data-action="doc-download" data-id="doc-' + s.id + '">' + ic('download', 18) + '<span>' + (isDicomZip ? 'Descargar estudio original' : 'Descargar') + '</span></button>' + '</div>'
         : '') +
       '</header>' +
       '<div class="detail-grid"><div class="detail-main">' + main + '</div><aside class="detail-side">' + side + '</aside></div>';
 
     return { title: P.studyName(s) + ' · Estudios', html };
   };
-
-  function accessRow(sh) {
-    const st = P.shareStatus(sh);
-    const s = P.study(sh.studyId);
-    return (
-      '<li class="access">' +
-      '<span class="access-icon" aria-hidden="true">' + ic('link', 18) + '</span>' +
-      '<div class="access-main"><p class="access-name">' + P.esc(sh.recipient || 'Enlace sin nombre') + (s ? ' <span class="muted">· ' + P.esc(P.studyName(s)) + '</span>' : '') + '</p>' +
-      '<p class="access-sub">' + (st === 'activo' ? 'Vence el <span class="num">' + P.fmtDateTime(sh.expires) + '</span> (' + P.fromNow(sh.expires) + ')' : st === 'revocado' ? 'Revocado' : 'Venció el <span class="num">' + P.fmt(sh.expires) + '</span>') + '</p></div>' +
-      (st === 'activo'
-        ? P.badge('success', 'Activo', 'check') + '<button type="button" class="btn btn-danger-ghost btn-sm" data-action="revoke" data-id="' + sh.id + '">Revocar</button>'
-        : P.badge('neutral', st === 'revocado' ? 'Revocado' : 'Vencido', 'ban')) +
-      '</li>'
-    );
-  }
-  P.accessRow = accessRow;
 
   /* Visor de documento */
   A['doc-view'] = (el) => {
@@ -517,8 +367,7 @@
       title: P.esc(d.title) + '<span class="ov-sub">' + P.esc(P.inst(d.inst).name) + ' · <span class="num">' + P.fmt(d.date) + '</span></span>',
       headActions:
         '<div class="ov-head-actions"><button type="button" class="btn btn-secondary btn-sm" data-act="dl" aria-label="Descargar">' + ic('download', 18) + '<span>Descargar</span></button>' +
-        (cloudPdf ? '<button type="button" class="btn btn-secondary btn-sm" data-act="drive" aria-label="Abrir en Drive">' + ic('external', 18) + '<span>Abrir en Drive</span></button>'
-          : d.studyId ? '<button type="button" class="btn btn-accent btn-sm" data-act="share" aria-label="Compartir">' + ic('share', 18) + '<span>Compartir</span></button>' : '') + '</div>',
+        (cloudPdf ? '<button type="button" class="btn btn-secondary btn-sm" data-act="drive" aria-label="Abrir en Drive">' + ic('external', 18) + '<span>Abrir en Drive</span></button>' : '') + '</div>',
       body: d.file && d.file.kind === 'DICOM_ZIP'
         ? '<div class="viewer"><div class="pending-row">' + ic('scan', 24) + '<div><h2 class="card-title">Estudio de imágenes DICOM</h2><p>El archivo original se conserva como ZIP. Este Portal todavía no cuenta con visor DICOM; descargalo para abrirlo con una herramienta compatible.</p><p class="viewer-foot">' + P.fileMeta(d) + '</p></div></div></div>'
         : d.file
@@ -550,22 +399,8 @@
     }
     h.el.querySelector('[data-act="dl"]').addEventListener('click', () => P.download(d));
     h.el.querySelector('[data-act="drive"]')?.addEventListener('click', () => P.openCloudDocument(d));
-    const sh = h.el.querySelector('[data-act="share"]');
-    if (sh) sh.addEventListener('click', () => { h.close(); P.openShare(d.studyId); });
   };
   A['doc-download'] = (el) => { const d = P.doc(el.dataset.id); if (d) P.download(d); };
-  A.share = (el) => P.openShare(el.dataset.id);
-  A.revoke = async (el) => {
-    const sh = P.db.shares.find((x) => x.id === el.dataset.id);
-    if (!sh) return;
-    const ok = await P.confirm({ title: '¿Revocar este acceso?', text: 'El enlace dejará de funcionar de inmediato. ' + P.esc(sh.recipient || 'Quien lo tenga') + ' ya no podrá ver la información.', confirmLabel: 'Revocar acceso', tone: 'danger' });
-    if (!ok) return;
-    sh.revoked = true;
-    P.db.activity.unshift({ at: P.toISO(P.TODAY), text: 'Revocaste un acceso compartido', sub: sh.recipient || 'Enlace sin nombre' });
-    P.save();
-    P.toast('Acceso revocado. El enlace ya no funciona.');
-    P.rerender();
-  };
 
   /* =====================================================================
      HISTORIAL (timeline)
@@ -621,12 +456,12 @@
     const has = (k) => ev.some((e) => e.kind === k);
     const health = ['estudio', 'medicacion', 'vacuna', 'documento', 'otros'].filter(has);
     // Solo mostramos filtros con contenido; con una sola categoría de salud, «Todo» alcanza.
-    const chips = [['todo', 'Tu salud']].concat(health.length > 1 ? [['estudio', 'Estudios'], ['medicacion', 'Medicación'], ['vacuna', 'Vacunas'], ['documento', 'Documentos'], ['otros', 'Alergias y enfermedades']].filter((c) => has(c[0])) : []).concat(has('actividad') ? [['actividad', 'Lo que trajiste']] : []);
+    const chips = [['todo', 'Todo']].concat(health.length > 1 ? [['estudio', 'Estudios'], ['medicacion', 'Medicación'], ['vacuna', 'Vacunas'], ['documento', 'Documentos'], ['otros', 'Alergias y enfermedades']].filter((c) => has(c[0])) : []).concat(has('actividad') ? [['actividad', 'Lo que trajiste']] : []);
     if (!chips.some((c) => c[0] === hist.kind)) hist.kind = 'todo';
     return {
       title: 'Historial',
       html:
-        pageHead('Historial', 'Todo lo que pasó con tu salud, en orden y con su origen.') +
+        pageHead('Historial', 'Tus estudios y lo que trajiste, en orden y con su origen.') +
         (chips.length > 1 ? 
         '<div class="chips" role="group" aria-label="Filtrar historial">' + chips.map((c) =>
           '<button type="button" class="chip" data-action="hist-kind" data-value="' + c[0] + '" aria-pressed="' + (hist.kind === c[0]) + '">' + c[1] + '</button>').join('') + '</div>' : '') +
@@ -708,7 +543,7 @@
   /* =====================================================================
      PERFIL
      ===================================================================== */
-  const PERFIL_TABS = [['datos', 'Mis datos'], ['seguridad', 'Seguridad'], ['privacidad', 'Privacidad']];
+  const PERFIL_TABS = [['datos', 'Mis datos'], ['seguridad', 'Seguridad']];
 
   S.perfil = function (r) {
     const tab = PERFIL_TABS.some((t) => t[0] === r.parts[1]) ? r.parts[1] : 'datos';
@@ -716,8 +551,8 @@
       '<a class="tab" role="tab" href="#/perfil/' + t[0] + '" aria-selected="' + (t[0] === tab) + '"' + (t[0] === tab ? ' aria-current="page"' : '') + '>' + t[1] + '</a>').join('') + '</div>';
     const head =
       '<header class="profile-head">' + P.avatar('lg') +
-      '<div><h1 class="page-title" tabindex="-1">' + (P.userName() ? P.esc(P.userName()) : 'Mi cuenta') + '</h1><p class="page-sub">' + (P.googleUser && P.googleUser.email ? P.esc(P.googleUser.email) : 'Preferencias y privacidad de tus estudios.') + '</p></div></header>';
-    const body = { datos: perfilDatos, seguridad: perfilSeguridad, privacidad: perfilPrivacidad }[tab]() + (P.renderDrivePanel ? P.renderDrivePanel() : '');
+      '<div><h1 class="page-title" tabindex="-1">' + (P.userName() ? P.esc(P.userName()) : 'Mi cuenta') + '</h1><p class="page-sub">' + (P.googleUser && P.googleUser.email ? P.esc(P.googleUser.email) : 'Preferencias de tu cuenta.') + '</p></div></header>';
+    const body = { datos: perfilDatos, seguridad: perfilSeguridad }[tab]() + (P.renderDrivePanel ? P.renderDrivePanel() : '');
     return { title: PERFIL_TABS.find((t) => t[0] === tab)[1] + ' · Mi perfil', html: head + tabs + '<div class="tab-panel" role="tabpanel">' + body + '</div>' };
   };
 
@@ -741,31 +576,6 @@
       '<section class="card">' + cardHead('Actividad reciente') +
       (P.db.activity.length ? '<ol class="activity">' + P.db.activity.slice(0, 8).map(a => '<li><span class="activity-dot" aria-hidden="true"></span><div><p>' + P.esc(a.text) + '</p><p class="muted">' + P.esc(a.sub) + ' · ' + P.fmtDateTime(a.at) + '</p></div></li>').join('') + '</ol>' : '<p class="muted">Todavía no hay actividad registrada.</p>') + '</section></div>';
   }
-  function perfilPrivacidad() {
-    const active = P.db.shares.filter((s) => P.shareStatus(s) === 'activo');
-    const past = P.db.shares.filter((s) => P.shareStatus(s) !== 'activo');
-    return (
-      '<div class="privacy-intro">' + ic('shield', 24) + '<div><p class="privacy-t">Vos decidís qué compartir y durante cuánto tiempo.</p><p class="muted">Acá ves quién tiene acceso a tu información y podés quitarlo cuando quieras.</p></div></div>' +
-      '<div class="profile-grid">' +
-      '<section class="card" aria-labelledby="h-shares">' + cardHead('Accesos compartidos', null, 'h-shares') +
-      (active.length
-        ? '<ul class="access-list">' + active.map(accessRow).join('') + '</ul>'
-        : P.empty({ compact: true, icon: 'link', title: 'No tenés accesos activos', text: 'Para compartir, abrí un estudio y elegí «Compartir».' })) +
-      (past.length ? '<h3 class="sub-h">Vencidos o revocados</h3><ul class="access-list access-list-past">' + past.map(accessRow).join('') + '</ul>' : '') +
-      '</section>' +
-      '<section class="card" aria-labelledby="h-auth">' + cardHead('Instituciones autorizadas', null, 'h-auth') +
-      '<p class="muted">Pueden enviar información a tu historial. Quitar una autorización no borra lo que ya está guardado.</p>' +
-      '<ul class="setting-list mt-2">' + P.db.authorizations.map((a) => {
-        const i = P.inst(a.inst);
-        return '<li class="setting">' + P.mono(a.inst, 'md') + '<div><p class="setting-name">' + i.name + '</p><p class="muted">' +
-          (a.mode === 'red' ? 'Conexión institucional' : 'Autorizada por vos') + ' · desde <span class="num">' + P.fmt(a.since) + '</span></p></div>' +
-          '<button type="button" class="btn btn-danger-ghost btn-sm" data-action="remove-auth" data-id="' + a.inst + '">Quitar</button></li>';
-      }).join('') + '</ul>' +
-      '<a class="btn btn-secondary mt-4" href="#/traer">' + ic('plus', 18) + 'Conectar otra institución</a>' +
-      '</section></div>'
-    );
-  }
-
   const PREF_MSG = {
     textSize: { normal: 'Volviste al tamaño de letra normal.', grande: 'Ahora la letra se ve más grande.', 'muy-grande': 'Ahora la letra se ve mucho más grande.' },
     contrast: { normal: 'Volviste al contraste normal.', alto: 'Activaste el alto contraste.' },
@@ -784,23 +594,13 @@
     if (card) card.remove();
     const h = document.querySelector('#view h1'); if (h) h.focus({ preventScroll: true });
   };
-  A['remove-auth'] = async (el) => {
-    const i = P.inst(el.dataset.id);
-    const ok = await P.confirm({ title: '¿Quitar la autorización a ' + i.name + '?', text: 'No va a enviar información nueva a tu historial. Lo que ya está guardado se mantiene. Podés volver a conectarla cuando quieras.', confirmLabel: 'Quitar autorización', tone: 'danger' });
-    if (!ok) return;
-    P.db.authorizations = P.db.authorizations.filter((a) => a.inst !== i.id);
-    P.db.activity.unshift({ at: P.toISO(P.TODAY), text: 'Quitaste la autorización a ' + i.name, sub: 'Privacidad' });
-    P.save();
-    P.toast(i.name + ' ya no puede enviar información nueva.');
-    P.rerender();
-  };
 
   S.ayuda = function () {
     const faq = [
       ['¿De dónde sale la información de mi portal?', 'De los estudios que elegiste traer desde las instituciones disponibles. Cada estudio conserva su origen y su archivo original.'],
-      ['¿Cómo traigo estudios de otro laboratorio?', 'Entrá a Estudios y tocá «Traer mis estudios». Elegís la institución, iniciás sesión en su sitio oficial y elegís qué estudios guardar.'],
-      ['¿El portal guarda mi contraseña de otras instituciones?', 'No. La contraseña la escribís solo en el sitio de cada institución. El portal recibe únicamente tu autorización para buscar estudios, y podés quitarla cuando quieras.'],
-      ['¿Quién puede ver mis datos?', 'Solo vos. Si compartís un estudio, elegís qué incluir y por cuánto tiempo, y podés revocar el acceso en cualquier momento desde Mi perfil → Privacidad.'],
+      ['¿Cómo traigo estudios de otro laboratorio?', 'Entrá a Estudios y tocá «Traer mis estudios». Elegís la institución, ingresás con tu usuario de esa institución y elegís qué estudios guardar.'],
+      ['¿El portal guarda mi contraseña de otras instituciones?', 'No. El Portal usa tu usuario y tu contraseña una sola vez, para entrar a la institución y buscar tus estudios. Después los descarta: no quedan guardados.'],
+      ['¿Quién puede ver mis datos?', (P.authMode === 'google' ? 'Solo vos, con tu cuenta de Google. Tus estudios se guardan en tu Google Drive y el Portal no los comparte con nadie.' : 'Solo vos. El Portal no comparte tus estudios con nadie.')],
       ['¿El portal interpreta mis resultados?', 'No. El portal organiza tu información tal como la informan las instituciones. Para entender un resultado, consultá con tu profesional de salud.'],
       ['Veo un dato incorrecto, ¿qué hago?', 'Avisale a la institución que lo registró; figura en «Origen» debajo de cada dato. Ellos pueden corregirlo en su sistema.'],
     ];

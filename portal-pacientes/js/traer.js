@@ -560,8 +560,8 @@
       '<p class="flow-sub">Iniciá sesión directamente en su sitio. Cuando termines, seguimos automáticamente.</p>' +
       '<ol class="how">' + s.map((x, n) =>
         '<li style="--i:' + n + '"><span class="how-n" aria-hidden="true">' + (n + 1) + '</span><div><h2 class="how-t">' + x[0] + '</h2><p>' + x[1] + '</p></div></li>').join('') + '</ol>' +
-      '<div class="assure">' + ic('shield', 24) + '<div><p class="assure-t">Tu contraseña nunca pasa por el Portal de Pacientes.</p>' +
-      '<p>La escribís solo en el sitio de ' + i.name + '. El asistente solo lee: no modifica nada en tu cuenta y cierra la ventana al terminar.</p></div></div>' +
+      '<div class="assure">' + ic('shield', 24) + '<div><p class="assure-t">El Portal de Pacientes no guarda tu contraseña.</p>' +
+      '<p>Se usa solo para entrar a ' + i.name + '. El asistente solo lee: no modifica nada en tu cuenta y cierra la ventana al terminar.</p></div></div>' +
       '<div id="live-open-error"></div>' +
       '<div class="flow-actions"><button type="button" class="btn btn-ghost" data-action="flow-back">' + ic('arrow-left', 18) + 'Elegir otra institución</button>' +
       '<button type="button" class="btn btn-accent btn-lg" data-action="live-open">Abrir ' + i.name + ic('external', 18) + '</button></div>'
@@ -814,7 +814,7 @@
       '<p class="flow-sub center">Completá el acceso en la ventana de ' + i.name + '.</p>' +
       '<p class="flow-sub center wait-note">No necesitás volver acá ni avisarnos: cuando el acceso esté listo, seguimos automáticamente.</p>' +
       '<div id="wait-pill">' + pill(opened ? 'Esperando inicio de sesión…' : 'Abriendo ' + i.name + '…') + '</div>' +
-      '<div class="assure assure-sm">' + ic('shield', 22) + '<p>Tu contraseña va directo a ' + i.name + '. El Portal de Pacientes no la ve ni la guarda.</p></div>' +
+      '<div class="assure assure-sm">' + ic('shield', 22) + '<p>Tu contraseña se usa solo para entrar a ' + i.name + '. El Portal de Pacientes no la guarda.</p></div>' +
       '<p class="flow-foot center">¿No ves la ventana de ' + i.name + '? Puede haber quedado detrás de esta: revisá las ventanas o pestañas abiertas.</p>' +
       '<p class="flow-foot center"><button type="button" class="link" data-action="flow-exit">Cancelar la importación</button></p>'
     );

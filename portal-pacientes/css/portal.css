@@ -631,7 +631,7 @@ label:has(> input[type="checkbox"]) > input, label:has(> input[type="radio"]) > 
   .brand-top .brand-name { font-size: 1rem; }
   .avatar-btn { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; text-decoration: none; }
   .bottomnav {
-    position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: grid; grid-template-columns: repeat(5, 1fr);
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: grid; grid-template-columns: repeat(4, 1fr);
     background: rgba(255, 255, 255, 0.94); border-top: 1px solid var(--line);
     -webkit-backdrop-filter: saturate(1.4) blur(14px); backdrop-filter: saturate(1.4) blur(14px);
     padding: 6px 4px calc(6px + env(safe-area-inset-bottom));

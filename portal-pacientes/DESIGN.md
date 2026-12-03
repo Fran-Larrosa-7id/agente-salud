@@ -6,7 +6,7 @@ Referencia para cualquier cambio visual en `portal-pacientes/`. Describe lo que 
 
 ## Principios
 
-1. **Herramienta, no vidriera.** El paciente viene a encontrar un estudio, verlo y compartirlo. La jerarquía sirve a esa tarea; no hay métricas decorativas ni tarjetas de "dashboard".
+1. **Herramienta, no vidriera.** El paciente viene a traer sus estudios, encontrarlos y verlos o descargarlos. La jerarquía sirve a esa tarea; no hay métricas decorativas ni tarjetas de "dashboard".
 2. **Marca Vertical Salud.** Inter, navy y teal, íconos de línea, fondos claros (ver `MANUAL_MARCA_VERTICAL_SALUD.md`). El diseño se apoya en la composición, el detalle y el movimiento, no en colores nuevos.
 3. **Marcar solo lo que pide atención.** Los badges se usan para estados excepcionales (por ejemplo "No disponible en Drive"), no para repetir lo normal. "Guardado en Drive" aparece solo en el detalle del estudio.
 4. **Sin muletillas de IA.** No se usan eyebrows sobre los títulos, tarjetas con número grande, bloques con degradé oscuro, glow, contadores en 0 ni la misma animación escalonada en todos los bloques.
@@ -23,7 +23,7 @@ Cada cambio se revisa contra estos perfiles. Una persona puede estar en varios a
 | **Poca experiencia digital** | Tenga 25 o 75 años | Una acción clara por pantalla, íconos con texto, lenguaje común, saber dónde está | Íconos siempre con etiqueta. Una acción principal por pantalla. Navegación marcada con `aria-current`. |
 | **Ansioso por un resultado** | Abre el estudio con miedo | Saber qué es, qué significa el estado y qué hacer después, sin jerga | Bloque «Qué es este estudio» con los pasos siguientes. No interpreta resultados. |
 | **Acompañado** | Un hijo, una hija o un cuidador hace el trámite | Ayudar sin confundirse de paciente | Pendiente: ver «Acceso de acompañante». |
-| **Experto y apurado** | Sabe usar apps | Ir directo al PDF sin pasos de más | Descargar y Compartir en el encabezado del estudio. La invitación de comodidad se cierra con un toque y no vuelve. |
+| **Experto y apurado** | Sabe usar apps | Ir directo al PDF sin pasos de más | Descargar en el encabezado del estudio. La invitación de comodidad se cierra con un toque y no vuelve. |
 
 ## Tipografía
 
@@ -68,7 +68,7 @@ Los tokens están en `:root` de `css/portal.css`. No se escriben hex sueltos en 
 | `--text` / `--text-muted` / `--text-subtle` | Texto principal, secundario y terciario (`--text-subtle` no se usa para texto esencial). |
 | `success`, `warning`, `danger`, `info` | Cada uno con `-ink` (texto) y `-soft` (fondo). Siempre se acompañan de un ícono, nunca se depende solo del color. |
 
-Los tipos de estudio tienen tiles de 40px con fondo suave y un ícono (`.ty-*`). Las categorías de Mi salud usan `.ty-alergias`, `.ty-vacunas`, etc.
+Los tipos de estudio tienen tiles de 40px con fondo suave y un ícono (`.ty-*`).
 
 ## Forma, sombra y espaciado
 
@@ -92,7 +92,6 @@ Los tipos de estudio tienen tiles de 40px con fondo suave y un ícono (`.ty-*`).
 | `.btn` | 48px de alto; `.btn-sm` 44px y `.btn-lg` 56px. Variantes `primary` (navy), `accent` (teal), `secondary` y `ghost`. `:active` escala a 0.97. El texto no se parte en dos líneas. |
 | `.icon-btn` | 44×44. Siempre lleva `aria-label`. |
 | `.study` (`P.studyRow`) | Grilla de tile, título, institución, fecha, estado y chevron. Si el estado está vacío, la columna desaparece con `:has(.study-status:empty)`. En Inicio se ocultan la fecha y el estado. |
-| `.hrow` | Filas del resumen de Mi salud: tile, título, resumen real o texto de vacío, cantidad y chevron. |
 | `.chip` / `.tabs` / `.seg` | Filtros: el chip activo es mint. Las pestañas tienen un subrayado con `scaleX` y muestran el conteo solo si es mayor que 0. El segmentado es estilo iOS, con botones de 44px. |
 | `.badge` | 28px. Variantes `b-success`, `b-warning`, `b-neutral` y `b-new`. Llevan ícono de 15px. |
 | `.study-title .b-new` | Etiqueta «Nuevo» junto al título de un estudio recién agregado. Se conserva en el navegador por cuenta hasta abrir el detalle. |
@@ -145,18 +144,22 @@ Las acciones se conectan por `data-action` con delegación de eventos. Los compo
 
 No está implementado porque toca la autenticación. Propuesta para evaluar:
 
-1. El paciente invita a un acompañante desde Mi cuenta → Privacidad, con permisos de solo ver, o de ver y descargar.
+1. El paciente invita a un acompañante desde Mi cuenta, con permisos de solo ver, o de ver y descargar.
 2. El acompañante entra con su propia cuenta. Nunca usa la del paciente.
 3. Una franja fija le indica siempre de quién son los estudios que está viendo.
 4. El paciente puede revocar el acceso en cualquier momento y ve el historial de lo que hizo el acompañante.
 
 Antes de implementarlo hace falta una validación legal: consentimiento, menores de edad y personas con capacidad restringida.
 
+### Alcance: solo traer y ver estudios
+
+El Portal no ofrece compartir estudios, ficha de salud (alergias, medicación, vacunas) ni "instituciones autorizadas". Se quitaron porque prometían algo que el sistema no hace y sumaban obligaciones legales. Antes de agregar cualquier función que comparta datos o guarde información de salud nueva, hay que revisar `portal-pacientes-agent/docs/inventario-privacidad.md`.
+
 ## Responsive
 
 | Breakpoint | Cambios |
 |---|---|
-| Más de 1100px | Shell completo. Inicio, Mi salud, detalle, perfil y ayuda en dos columnas (contenido y aside). |
+| Más de 1100px | Shell completo. Inicio, detalle, perfil y ayuda en dos columnas (contenido y aside). |
 | 1100px o menos | Una columna. Los asides pasan a una grilla `auto-fit` de 280px. |
 | 761 a 1100px | Sidebar de 92px. La fila de estudio pierde la columna de estado si no hay badge. |
 | 900px o menos | El encabezado del detalle se apila. El bloque "Traé tus estudios" pone la ilustración arriba. |
@@ -167,8 +170,8 @@ El layout no debe generar scroll horizontal en ningún ancho. Se verifica en 144
 
 ## Verificación antes de publicar cambios visuales
 
-1. Recorrer las 9 rutas (Inicio, Mi salud, una pestaña de Mi salud, Estudios, un detalle, Historial, Documentos, Ayuda y Mi cuenta) en 1440×900, 1024×768 y 390×844. En cada una se revisa que no haya overflow horizontal, que haya un solo `h1`, que no haya objetivos de menos de 44px y que no haya errores de JS.
-2. Revisar los estados vacíos de Inicio, Estudios, Documentos y Mi salud.
+1. Recorrer las 7 rutas (Inicio, Estudios, un detalle, Historial, Documentos, Ayuda y Mi cuenta) en 1440×900, 1024×768 y 390×844. En cada una se revisa que no haya overflow horizontal, que haya un solo `h1`, que no haya objetivos de menos de 44px y que no haya errores de JS.
+2. Revisar los estados vacíos de Inicio, Estudios y Documentos.
 3. Probar con movimiento reducido.
 4. Probar con letra Grande y Muy grande, y con contraste Alto. No debe haber overflow ni textos superpuestos, y las cinco etiquetas de la bottomnav tienen que entrar.
 5. Usar solo datos ficticios. Nunca cuentas médicas reales.

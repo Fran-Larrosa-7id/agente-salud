@@ -6,12 +6,11 @@
 
   const NAV = [
     { key: 'inicio', label: 'Inicio', icon: 'home' },
-    { key: 'salud', label: 'Mi salud', icon: 'heart' },
     { key: 'estudios', label: 'Estudios', icon: 'flask' },
     { key: 'historial', label: 'Historial', icon: 'history' },
     { key: 'documentos', label: 'Documentos', icon: 'file' },
   ];
-  const MOBILE_NAV = ['inicio', 'salud', 'estudios', 'historial'];
+  const MOBILE_NAV = ['inicio', 'estudios', 'historial'];
   /* Documentos solo aparece en el menú cuando hay recetas o indicaciones: vacío confunde. */
   const navItems = () => NAV.filter((n) => n.key !== 'documentos' || P.ownDocuments().length);
   const SEEN = new Set();
@@ -46,7 +45,7 @@
       '<div class="side-bottom"><nav class="nav nav-sub" aria-label="Ayuda">' +
       '<a class="nav-link" href="#/ayuda" data-nav="ayuda">' + ic('help', 20) + '<span>Ayuda</span></a></nav>' +
       '<div class="side-account">' +
-      '<a class="side-user" href="#/perfil" data-nav="perfil"' + (mail ? ' title="' + P.esc(mail) + '"' : '') + '>' + P.avatar() + '<span class="side-user-t"><b>' + (who ? P.esc(who) : 'Mi cuenta') + '</b><span>' + (who ? 'Mi cuenta' : 'Datos y privacidad') + '</span></span></a>' +
+      '<a class="side-user" href="#/perfil" data-nav="perfil"' + (mail ? ' title="' + P.esc(mail) + '"' : '') + '>' + P.avatar() + '<span class="side-user-t"><b>' + (who ? P.esc(who) : 'Mi cuenta') + '</b><span>' + 'Mi cuenta' + '</span></span></a>' +
       '<button type="button" class="icon-btn side-logout" data-action="logout" aria-label="Cerrar sesión" title="Cerrar sesión">' + ic('logout', 20) + '</button></div>' +
       '<p class="side-endorse">Una solución de 7Ideas</p></div>' +
       '</aside>' +
@@ -242,7 +241,6 @@
         '<nav class="sheet-nav" aria-label="Más opciones">' +
         (P.ownDocuments().length ? '<a href="#/documentos">' + ic('file', 22) + '<span>Documentos</span>' + ic('chevron-right', 20, 'chev') + '</a>' : '') +
         '<a href="#/perfil">' + ic('user', 22) + '<span>Mi perfil</span>' + ic('chevron-right', 20, 'chev') + '</a>' +
-        '<a href="#/perfil/privacidad">' + ic('shield', 22) + '<span>Privacidad y accesos</span>' + ic('chevron-right', 20, 'chev') + '</a>' +
         '<a href="#/ayuda">' + ic('help', 22) + '<span>Ayuda</span>' + ic('chevron-right', 20, 'chev') + '</a>' +
         '<button type="button" data-sheet-logout>' + ic('logout', 22) + '<span>Cerrar sesión</span></button></nav>' +
         '<p class="side-endorse">Una solución de 7Ideas</p>',

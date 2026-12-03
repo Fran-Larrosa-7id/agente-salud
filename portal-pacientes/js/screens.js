@@ -501,9 +501,9 @@
       className: 'ov-viewer',
       title: P.esc(d.title) + '<span class="ov-sub">' + P.esc(P.inst(d.inst).name) + ' · <span class="num">' + P.fmt(d.date) + '</span></span>',
       headActions:
-        '<div class="ov-head-actions"><button type="button" class="btn btn-secondary btn-sm" data-act="dl">' + ic('download', 18) + '<span>Descargar</span></button>' +
-        (cloudPdf ? '<button type="button" class="btn btn-secondary btn-sm" data-act="drive">' + ic('external', 18) + '<span>Abrir en Drive</span></button>'
-          : d.studyId ? '<button type="button" class="btn btn-accent btn-sm" data-act="share">' + ic('share', 18) + '<span>Compartir</span></button>' : '') + '</div>',
+        '<div class="ov-head-actions"><button type="button" class="btn btn-secondary btn-sm" data-act="dl" aria-label="Descargar">' + ic('download', 18) + '<span>Descargar</span></button>' +
+        (cloudPdf ? '<button type="button" class="btn btn-secondary btn-sm" data-act="drive" aria-label="Abrir en Drive">' + ic('external', 18) + '<span>Abrir en Drive</span></button>'
+          : d.studyId ? '<button type="button" class="btn btn-accent btn-sm" data-act="share" aria-label="Compartir">' + ic('share', 18) + '<span>Compartir</span></button>' : '') + '</div>',
       body: d.file && d.file.kind === 'DICOM_ZIP'
         ? '<div class="viewer"><div class="pending-row">' + ic('scan', 24) + '<div><h2 class="card-title">Estudio de imágenes DICOM</h2><p>El archivo original se conserva como ZIP. Este Portal todavía no cuenta con visor DICOM; descargalo para abrirlo con una herramienta compatible.</p><p class="viewer-foot">' + P.fileMeta(d) + '</p></div></div></div>'
         : d.file

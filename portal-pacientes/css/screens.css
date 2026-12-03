@@ -447,7 +447,7 @@
 .dur input:checked + .dur-box { border-color: var(--teal); background: var(--mint-soft); box-shadow: inset 0 0 0 1px var(--teal); }
 .dur input:focus-visible + .dur-box { box-shadow: var(--focus); }
 .dur-l { font-weight: 650; font-size: 1.0625rem; color: var(--navy); }
-.dur-s { font-size: 0.875rem; color: var(--text-muted); }
+.dur-s { font-size: 0.9375rem; color: var(--text-muted); }
 .share-assure { display: flex; gap: 10px; align-items: flex-start; padding: 14px 16px; border-radius: var(--r-md); background: var(--sky); color: #1d4466; font-size: 0.9375rem; }
 .share-assure .i { color: #1d5a85; margin-top: 1px; }
 .share-assure .link { min-height: 0; font-size: inherit; }

@@ -50,7 +50,7 @@
       '<header class="flow-bar"><div class="flow-bar-in">' +
       '<span class="flow-brand">' + P.logo(32) + '<span>Traer mis estudios</span></span>' +
       '<ol class="stepper" id="stepper" aria-label="Progreso"></ol>' +
-      '<button type="button" class="btn btn-ghost flow-exit" data-action="flow-exit">' + ic('x', 20) + '<span>Salir</span></button>' +
+      '<button type="button" class="btn btn-ghost flow-exit" data-action="flow-exit" aria-label="Salir de Traer mis estudios">' + ic('x', 20) + '<span>Salir</span></button>' +
       '</div><div class="flow-progress" aria-hidden="true"><span id="flow-progress-bar"></span></div></header>' +
       '<main class="flow-main" id="main" tabindex="-1"><div id="flow-view" class="flow-view"></div></main>' +
       '</div>'
@@ -815,7 +815,8 @@
       '<p class="flow-sub center wait-note">No necesitás volver acá ni avisarnos: cuando el acceso esté listo, seguimos automáticamente.</p>' +
       '<div id="wait-pill">' + pill(opened ? 'Esperando inicio de sesión…' : 'Abriendo ' + i.name + '…') + '</div>' +
       '<div class="assure assure-sm">' + ic('shield', 22) + '<p>Tu contraseña va directo a ' + i.name + '. El Portal de Pacientes no la ve ni la guarda.</p></div>' +
-      '<p class="flow-foot center">¿No ves la ventana? Puede haber quedado detrás de esta. <button type="button" class="link" data-action="flow-exit">Cancelar</button></p>'
+      '<p class="flow-foot center">¿No ves la ventana de ' + i.name + '? Puede haber quedado detrás de esta: revisá las ventanas o pestañas abiertas.</p>' +
+      '<p class="flow-foot center"><button type="button" class="link" data-action="flow-exit">Cancelar la importación</button></p>'
     );
   }
   function refreshWait() {

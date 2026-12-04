@@ -287,6 +287,16 @@
       if (!JSON.parse(event.newValue || '{}').session) { P.db.session = null; location.hash = '#/login'; }
     } catch {}
   });
-  window.addEventListener('focus', () => { if (P.authMode === 'google') P.prepareAuth().then(P.route); });
+  window.addEventListener('focus', () => {
+    if (P.authMode !== 'google') return;
+    const hash = location.hash, account = P.accountId;
+    void P.prepareAuth().then(ok => {
+      // The native camera and file pickers can shift window focus. Preserve the form if the session did not change.
+      if (ok && P.db.session && account === P.accountId && hash === location.hash && lastTop === 'traer' && app.querySelector('#lab-login-form')) return;
+      P.route();
+    });
+  });
+  window.addEventListener('pagehide', () => P.clearLabAccess?.());
+  window.addEventListener('pageshow', event => { if (event.persisted) P.route(); });
   P.prepareAuth().then(() => { P.appReady = true; P.route(); });
 })();

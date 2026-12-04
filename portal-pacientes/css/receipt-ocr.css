@@ -1,0 +1,9 @@
+.receipt-ocr { display: grid; grid-template-columns: minmax(0, 1fr); gap: .875rem; min-inline-size: 0; font-size: 1rem; }
+.receipt-ocr :is(p,h2,h3) { margin: 0; line-height: 1.5; }
+.receipt-ocr [data-status]:empty { display: none; }
+.receipt-ocr-actions, .receipt-ocr [data-review], .receipt-ocr [data-progress-box] { display: grid; gap: .75rem; grid-template-columns: minmax(0, 1fr); }
+.receipt-ocr [hidden] { display: none; }
+.receipt-ocr .btn { min-height: 44px; height: auto; max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; }
+.receipt-ocr input:not([type=file]) { display: block; box-sizing: border-box; min-height: 44px; inline-size: 100%; padding: .5rem .75rem; font: inherit; border: 1px solid var(--border-strong); border-radius: var(--r-md); background: var(--surface); color: var(--text); }
+.receipt-ocr progress { inline-size: 100%; accent-color: var(--teal-ink); }
+@media (min-width: 680px) { .receipt-ocr-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

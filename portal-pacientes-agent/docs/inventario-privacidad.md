@@ -27,7 +27,7 @@ El Portal tiene dos modos, y el resultado de varios puntos cambia según cuál e
 | **Google** | `AUTH_MODE=google`, `STORAGE_PROVIDER=google_drive` | En el Google Drive del paciente | El que se va a publicar (contenedor en el puerto 8888). |
 | **Piloto** | `AUTH_MODE=pilot`, `STORAGE_PROVIDER=local` | En el navegador del paciente (IndexedDB) | Pruebas internas con usuario y contraseña compartidos. |
 
-`src/config.ts` → `loadConfig()` (líneas 112–138). **Salvo aclaración, este documento describe el modo Google.** La sección 5.1 describe cambios experimentales no desplegados.
+`src/config.ts` → `loadConfig()` (líneas 112–138). **Salvo aclaración, este documento describe el modo Google.** Las secciones 5.1 y 5.2 describen cambios experimentales no desplegados.
 
 ---
 
@@ -40,7 +40,7 @@ El Portal tiene dos modos, y el resultado de varios puntos cambia según cuál e
 | Nombre visible | ID token de Google (claim `name`, recortado a 160 caracteres) | SQLite, `users.display_name` | [IMPLEMENTADO] | `src/server/google-oauth.ts` → `verifyIdentity()` (85) |
 | Identificador interno del paciente | SHA-256 de `'portal-google:' + sub` | SQLite (`users.id`) y metadatos de Drive (`pp_owner`) | [IMPLEMENTADO] | `database.ts` → `upsertUser()` (104) |
 | Correo de la última cuenta usada en el dispositivo | Se copia al ingresar | Cookie `portal_account` (httpOnly, 1 año, solo se envía a `/api/auth/google/start`) | [IMPLEMENTADO] | `src/server/portal-auth.ts` → callback (141) y `rememberedAccount()` (29–33) |
-| Usuario/DNI y contraseña del laboratorio | Ingreso manual | **Solo en memoria por defecto**; guardado cifrado voluntario experimental (§5.1) | [IMPLEMENTADO] | `src/jobs/login-credentials.ts` → `OneUseLogin` |
+| Usuario/DNI y contraseña del laboratorio | Ingreso manual o escaneo local con revisión | **Solo en memoria por defecto**; guardado cifrado voluntario experimental (§5.1) | [IMPLEMENTADO] | `src/jobs/login-credentials.ts` → `OneUseLogin` |
 | Dirección IP | Conexión HTTP | En memoria, para limitar intentos de ingreso (máximo 256 entradas, ventana de 60 s). No se registra en logs. | [IMPLEMENTADO] | `portal-auth.ts` → `rateLimited()` (52–58) |
 | Lista de correos o `sub` autorizados | Variables `GOOGLE_ALLOWED_EMAILS` y `GOOGLE_ALLOWED_SUBS` | Configuración del servidor | [ENTORNO] | `config.ts` (137); `google-oauth.ts` → `verifyIdentity()` (83–84) |
 
@@ -172,9 +172,15 @@ El vault experimental no está disponible mediante ngrok en Ryzen. Para ensayar,
 
 Por ejemplo, en PowerShell, asignar al proceso sin imprimir el valor: `$env:LAB_CREDENTIALS_ENCRYPTION_KEY = (node -p "require('node:crypto').randomBytes(32).toString('base64')")`. Para probar reinicios, reutilizar ese valor desde el almacén de secretos del entorno de pruebas, no regenerarlo en cada arranque. Para rotar, detener el ensayo, sustituir la clave y eliminar las entradas antiguas y copias según retención; las entradas anteriores no se descifran con la clave nueva y hay que volver a ingresarlas. No hay migración automática de credenciales entre claves.
 
+### 5.2 OCR de comprobantes ejecutado en el navegador
+
+- **[IMPLEMENTADO]** La foto se selecciona mediante la cámara o el selector nativo. La imagen se procesa en workers locales con Tesseract.js, sin APIs externas, subida al servidor ni persistencia deliberada de la foto o del texto. El usuario revisa y puede corregir los datos en memoria; siempre puede escribirlos y se exige autorización explícita antes de enviarlos para iniciar sesión. Cancelar o salir descarta el resultado y termina el worker. El navegador/sistema operativo controla si conserva una fotografía hecha con su cámara.
+- **[IMPLEMENTADO]** Tesseract.js 7.0.0, core 7.0.0 LSTM en WASM y modelo español de @tesseract.js-data/spa 1.0.0; archivos servidos por el propio portal, con licencias en `portal-pacientes/js/ocr-vendor`. El motor se carga al elegir una imagen; la variante elegida y el modelo suman ~6,2 MB brutos en frío. Los tres núcleos alternativos no se descargan juntos.
+- **[PENDIENTE]** Validar formatos reales con ejemplos anonimizados, permisos nativos, Safari/iPhone y rendimiento en equipos de gama baja. Los patrones se basan en fixtures sintéticos; no corregimos automáticamente credenciales dudosas ni adivinamos valores faltantes.
+
 #### Cambios a revisar en la política de privacidad (no aplicados)
 
-Describir separadamente el acceso temporal, el guardado voluntario, cómo actualizar u olvidar credenciales, los plazos y límites de borrado de copias, las finalidades y la gestión de incidentes. Revisar qué acuerdos se requieren con los proveedores del laboratorio antes de cualquier piloto real.
+Describir separadamente el acceso temporal, el guardado voluntario, el tratamiento local del comprobante, cómo actualizar u olvidar credenciales, los plazos y límites de borrado de copias, las finalidades y la gestión de incidentes. Revisar qué acuerdos se requieren con los proveedores del laboratorio antes de cualquier piloto real.
 
 ## 6. Tokens OAuth y mecanismos de cifrado
 

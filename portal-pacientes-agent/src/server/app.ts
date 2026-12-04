@@ -23,7 +23,7 @@ export interface AppDeps {
   providers: Record<string, ProviderConfig>;
   desktop?: RemoteDesktop;
   google?: GoogleServices;
-  /** Páginas legales en borrador: por defecto, solo fuera de producción. */
+  /** Páginas legales: siempre publicadas salvo que se pase false. */
   legalPages?: boolean;
   info: {
     runner: string;

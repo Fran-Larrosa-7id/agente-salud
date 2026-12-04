@@ -60,7 +60,7 @@ test('Privacidad y Términos son públicos: 200 sin sesión, borrador visible, s
   } finally { await app.close(); }
 });
 
-test('Fuera de desarrollo (borradores deshabilitados) las páginas legales responden 404', async () => {
+test('Si se apagan a propósito, las páginas legales responden 404', async () => {
   const app = await serve({}, false);
   try {
     for (const url of ['/privacidad', '/terminos', '/legal-assets/legal.css']) {

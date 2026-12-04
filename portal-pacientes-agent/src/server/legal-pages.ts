@@ -5,13 +5,14 @@ import { AGENT_ROOT } from '../config.js';
 /**
  * Páginas públicas de Política de Privacidad y Términos y Condiciones.
  *
- * Mientras sean borradores sin aprobación legal ni datos institucionales completos, se sirven solo fuera de
- * producción (NODE_ENV !== 'production'). En producción responden 404 y el Portal no muestra los enlaces.
+ * Se sirven en todos los entornos, también en producción: Google exige una URL pública de la política para
+ * publicar la app. Mientras falten datos institucionales y aprobación legal, cada página se identifica como borrador.
  * No requieren sesión: no pasan por /api ni por /remote, que son las únicas rutas privadas.
+ * `enabled: false` existe solo para apagarlas a propósito (y para probar ese caso).
  */
 const DIR = path.join(AGENT_ROOT, 'src/server/legal');
 export const LEGAL_PAGES = ['privacidad', 'terminos'] as const;
-export const legalPagesEnabled = (env: Record<string, string | undefined> = process.env) => env.NODE_ENV !== 'production';
+export const legalPagesEnabled = () => true;
 
 function secure(res: Response): void {
   // Sin scripts, sin recursos de terceros y sin indexación mientras sean borradores.

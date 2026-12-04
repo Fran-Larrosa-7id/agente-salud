@@ -113,8 +113,8 @@
     (date ? '<span class="prov-sep" aria-hidden="true"></span><span>' + (verb || 'Registrado') + ' el <span class="num">' + P.fmt(date) + '</span></span>' : '') +
     '</p>';
 
-  /* Enlaces a Política de Privacidad y Términos. Solo aparecen si el servidor publica esas páginas
-     (hoy son borradores y se sirven fuera de producción): sin la página, no hay enlace roto. */
+  /* Enlaces a Política de Privacidad y Términos. Solo aparecen si el servidor responde esas páginas
+     (por ejemplo, no las sirve un servidor estático de pruebas): sin la página, no hay enlace roto. */
   P.legalPages = false;
   P.legalLinks = (cls) => '<nav class="legal-links' + (cls ? ' ' + cls : '') + '" aria-label="Documentos legales"' + (P.legalPages ? '' : ' hidden') + '>' +
     '<a href="/privacidad">Política de privacidad</a><a href="/terminos">Términos y condiciones</a></nav>';

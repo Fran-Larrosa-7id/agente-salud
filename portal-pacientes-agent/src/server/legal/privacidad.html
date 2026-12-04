@@ -66,13 +66,14 @@
 
     <h2>4. Inicio de sesión con Google</h2>
     <p>El Portal utiliza los servicios de autenticación de Google para identificar al usuario.</p>
-    <p>Se solicitan los permisos <code>openid</code>, <code>email</code> y <code>profile</code>, necesarios para establecer su identidad y administrar su sesión.</p>
+    <p>Al ingresar, se solicitan en una misma autorización los permisos <code>openid</code>, <code>email</code> y <code>profile</code>, necesarios para establecer su identidad y administrar su sesión, junto con el permiso de Google Drive descrito en el punto siguiente.</p>
     <p>El Portal no solicita ni almacena la contraseña de la cuenta de Google.</p>
 
     <h2>5. Integración con Google Drive</h2>
-    <p>La conexión con Google Drive requiere una autorización independiente del inicio de sesión.</p>
+    <p>El permiso de Google Drive se solicita en la misma autorización del inicio de sesión. Si el usuario desconecta Google Drive, volver a conectarlo requiere una nueva autorización.</p>
     <p>El permiso solicitado es <code>https://www.googleapis.com/auth/drive.file</code>, que limita el acceso a los archivos utilizados con la aplicación.</p>
     <p>El Portal utiliza este permiso para crear, consultar, organizar, recuperar y gestionar los documentos correspondientes a su biblioteca.</p>
+    <p>El Portal conserva, cifrada, una autorización de renovación que le permite completar la subida de los estudios solicitados sin que el usuario permanezca conectado.</p>
     <p>No recorre ni solicita acceso general a la totalidad de los archivos personales del usuario.</p>
     <p>Los documentos médicos se almacenan en el Google Drive del propio usuario y utilizan su cuota de almacenamiento.</p>
     <p>El tratamiento de los datos obtenidos mediante las APIs de Google deberá ajustarse a la Política de Datos de Usuario de los Servicios de API de Google, incluidos sus requisitos de Uso Limitado.</p>

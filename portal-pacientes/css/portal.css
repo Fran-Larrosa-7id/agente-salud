@@ -133,7 +133,8 @@ a { text-underline-offset: 3px; }
   display: flex; flex-direction: column; padding: 18px 12px 14px 14px; color: var(--text);
 }
 .brand { display: flex; align-items: center; gap: 11px; padding: 6px 8px 28px; color: var(--navy); text-decoration: none; border-radius: var(--r-md); }
-.brand .logo { box-shadow: 0 1px 2px rgba(8, 31, 51, 0.12); border-radius: 10px; }
+.logo { display: block; flex: none; }
+.brand .logo { box-shadow: 0 1px 2px rgba(8, 31, 51, 0.12); border-radius: 23%; }
 .brand-text { display: flex; flex-direction: column; min-width: 0; }
 .brand-name { font-weight: 700; font-size: 0.9375rem; line-height: 1.25; letter-spacing: -0.01em; color: var(--navy); }
 .brand-sub { font-size: 0.9375rem; color: var(--text-muted); line-height: 1.3; }

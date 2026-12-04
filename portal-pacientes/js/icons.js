@@ -69,15 +69,9 @@
   };
 
   /* Isotipo del producto: carpeta clínica que reúne información. */
+  /* Ícono de la app (css/img/icono-*.png, esquinas transparentes). 96px alcanza para mostrarlo nítido hasta 48px. */
   P.logo = function (size) {
     const s = size || 36;
-    return (
-      '<svg class="logo" width="' + s + '" height="' + s + '" viewBox="0 0 36 36" aria-hidden="true" focusable="false">' +
-      '<rect width="36" height="36" rx="10" fill="#0F8B8D"/>' +
-      '<rect x="12" y="8" width="12" height="4.5" rx="1.6" fill="#fff" fill-opacity=".55"/>' +
-      '<rect x="8.5" y="11" width="19" height="17" rx="3.2" fill="#fff"/>' +
-      '<path d="M18 15.5v8M14 19.5h8" stroke="#0F8B8D" stroke-width="2.4" stroke-linecap="round"/>' +
-      '</svg>'
-    );
+    return '<img class="logo" src="css/img/icono-96.png?v=2" width="' + s + '" height="' + s + '" alt="" decoding="async">';
   };
 })();

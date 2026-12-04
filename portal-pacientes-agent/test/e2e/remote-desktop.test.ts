@@ -5,6 +5,7 @@ import { request } from 'node:http';
 import path from 'node:path';
 import { chromium } from 'playwright';
 import { BrowserHost } from '../../src/browser/browser-host.js';
+import { createPercambDiagnosticInbox } from '../../src/browser/percamb-login-diagnostic.js';
 import { AgentImportRunner } from '../../src/jobs/agent-runner.js';
 import { JobManager } from '../../src/jobs/job-manager.js';
 import { JobState as S } from '../../src/jobs/states.js';
@@ -19,7 +20,12 @@ import { startFakePortal, FAKE_USER } from '../fixtures/fake-portal.js';
 import { testConfig, testProvider, waitFor } from '../helpers.js';
 import { testBrowserChannel, testChromiumSandbox } from '../browser-channel.js';
 
-test('el MFA posterior al login invisible abre noVNC sobre el mismo Chromium y continúa solo', {
+const percambRemoteCases = [
+  { name: 'el MFA posterior al login invisible abre noVNC sobre el mismo Chromium y continúa solo', mode: 'verify' },
+  { name: 'Pérez Cambet permite corregir ambos campos por noVNC tras volver al formulario y continúa solo', mode: 'manual-return' },
+] as const;
+
+for (const scenario of percambRemoteCases) test(scenario.name, {
   timeout: 45_000, skip: process.env.TEST_REMOTE_DESKTOP !== 'true',
 }, async () => {
   const portal = await startFakePortal();
@@ -27,11 +33,15 @@ test('el MFA posterior al login invisible abre noVNC sobre el mismo Chromium y c
     remoteLogin: true, headless: false, portalDir: path.resolve(AGENT_ROOT, '../portal-pacientes'),
     portalAuth: { username: '1234', password: '1234' }, loginTimeoutMs: 25_000,
   });
-  const providers = { percamb: { ...percamb, allowedHosts: ['127.0.0.1'], requireHttps: false, loginUrl: portal.url + '/lwcloud/percamb/login?mode=verify&visible=1' } };
+  const mfa = scenario.mode === 'verify';
+  const providers = { percamb: { ...percamb, allowedHosts: ['127.0.0.1'], requireHttps: false, loginUrl: portal.url + '/lwcloud/percamb/login?mode=' + scenario.mode + '&visible=1' } };
   const host = new BrowserHost({ headless: false, channel: testBrowserChannel, chromiumSandbox: testChromiumSandbox, debugArtifacts: false, debugDir: '' });
   const desktop = new RemoteDesktop();
+  const diagnostic = createPercambDiagnosticInbox();
   const manager = new JobManager({ config, providers, log: silentLogger,
-    runnerFactory: (job, deps) => new AgentImportRunner(job, deps, { host, createModel: () => new RulesModel(), loginPollMs: 100 }),
+    runnerFactory: (job, deps) => new AgentImportRunner(job, deps, {
+      host, createModel: () => new RulesModel(), loginPollMs: 100, percambLoginDiagnostic: diagnostic.receive,
+    }),
   });
   const server = createApp({ config, manager, providers, desktop, info: { runner: 'agent', model: 'rules', modelReady: true } }).listen(0, '127.0.0.1');
   desktop.attach(server, manager);
@@ -46,18 +56,18 @@ test('el MFA posterior al login invisible abre noVNC sobre el mismo Chromium y c
     await client.waitForSelector('.home-head');
     await client.goto(base + '/#/traer?inst=pc');
     await client.getByRole('button', { name: 'Escribir mis datos' }).click();
-    await client.getByLabel('Usuario o DNI').fill(FAKE_USER.usuario);
-    await client.getByLabel('Contraseña', { exact: true }).fill(FAKE_USER.pass);
+    await client.getByLabel('Usuario o DNI').fill(mfa ? FAKE_USER.usuario : '99911122');
+    await client.getByLabel('Contraseña', { exact: true }).fill(mfa ? FAKE_USER.pass : 'fixture-incorrect-manual');
     await client.getByRole('checkbox').check();
     await client.getByRole('button', { name: 'Conectar y buscar estudios' }).click();
     const openDesktop = client.getByRole('link', { name: 'Abrir navegador seguro' });
     await openDesktop.waitFor();
     assert.equal(client.context().pages().length, 1);
     const [job] = manager.activeJobs();
-    assert.equal(job.human, 'mfa');
+    assert.equal(job.human, mfa ? 'mfa' : 'login_form_returned');
     const worker = manager.remotePage(job.id)!;
     const context = worker.context();
-    assert.ok((await context.cookies()).some(cookie => cookie.name === 'challenge' && cookie.value === 'pending'));
+    if (mfa) assert.ok((await context.cookies()).some(cookie => cookie.name === 'challenge' && cookie.value === 'pending'));
     const popup = client.waitForEvent('popup');
     await openDesktop.click();
     const remote = await popup;
@@ -65,9 +75,21 @@ test('el MFA posterior al login invisible abre noVNC sobre el mismo Chromium y c
     await canvas.waitFor({ state: 'visible' });
     await remote.getByText('Completá el paso pendiente', { exact: false }).waitFor();
     await canvas.click({ position: { x: 200, y: 200 } });
-    await worker.locator('input[name=code]').focus();
-    await remote.keyboard.type('654321');
-    await worker.waitForFunction(() => document.querySelector<HTMLInputElement>('input[name=code]')?.value === '654321');
+    if (mfa) {
+      await worker.locator('input[name=code]').focus();
+      await remote.keyboard.type('654321');
+      await worker.waitForFunction(() => document.querySelector<HTMLInputElement>('input[name=code]')?.value === '654321');
+    } else {
+      await worker.locator('input[name=usuario]').focus();
+      await remote.keyboard.press('Control+a');
+      await remote.keyboard.type(FAKE_USER.usuario);
+      await remote.keyboard.press('Tab');
+      await remote.keyboard.press('Control+a');
+      await remote.keyboard.type(FAKE_USER.pass);
+      await worker.waitForFunction(({ usuario, pass }) =>
+        document.querySelector<HTMLInputElement>('input[name=usuario]')?.value === usuario &&
+        document.querySelector<HTMLInputElement>('input[name=pass]')?.value === pass, FAKE_USER);
+    }
     await remote.keyboard.press('Enter');
     await client.waitForSelector('.res-list');
     assert.equal(job.state, S.WAITING_SELECTION);
@@ -76,6 +98,10 @@ test('el MFA posterior al login invisible abre noVNC sobre el mismo Chromium y c
     assert.equal(host.openContexts, 1);
     assert.equal((await client.request.post(base + '/api/imports/' + job.id + '/desktop')).status(), 409);
     assert.equal(job.eventsSince(0).filter(event => event.type === 'authenticated').length, 1);
+    const result = diagnostic.take();
+    assert.equal(result?.sin_fallback, false);
+    assert.equal(result?.veredicto, mfa ? 'desafio' : 'inconcluso');
+    assert.equal(diagnostic.take(), undefined);
   } finally {
     await desktop.stop(); await manager.shutdown(); await host.close(); await browser?.close();
     server.closeAllConnections();

@@ -22,30 +22,39 @@ export async function startFakePortal() {
     `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${title}</title></head><body>${body}</body></html>`;
 
   const loginPaths = ['/lwcloud/fake/login', '/lwcloud/percamb/login'];
-  app.get(loginPaths, (req, res) => {
-    const mode = ['mismatch', 'verify', 'legacy-results', 'alert'].includes(String(req.query.mode)) ? `<input type="hidden" name="mode" value="${req.query.mode}">` : '';
-    const passwordType = req.query.visible === '1' ? 'text' : 'password';
-    res.send(page('Iniciar Sesión | LW Cloud', `<form name="form1" method="post" action="${req.path}">
+  const loginPage = (path: string, requestedMode: string, passwordType: 'text' | 'password') => {
+    const mode = ['mismatch', 'verify', 'legacy-results', 'alert', 'alert-dom', 'iframe-rejection', 'iframe-results', 'unavailable', 'manual-return'].includes(requestedMode)
+      ? `<input type="hidden" name="mode" value="${requestedMode}">` : '';
+    return page('Iniciar Sesión | LW Cloud', `<form name="form1" method="post" action="${path}">
       <input type="hidden" value="1" name="enviar">${mode}
       <label for="usuario">USUARIO/DNI:</label><input type="text" name="usuario" class="col-lg-12 custom-form-control">
       <label for="pass">CONTRASEÑA:</label><input id="password" type="${passwordType}" name="pass" class="col-lg-10 custom-form-control">
-      <button type="submit">Entrar</button></form>`));
+      <button type="submit">Entrar</button></form>`);
+  };
+  app.get(loginPaths, (req, res) => {
+    res.send(loginPage(req.path, String(req.query.mode), req.query.visible === '1' ? 'text' : 'password'));
   });
   app.post(loginPaths, (req, res) => {
     if (req.body.enviar !== '1') return void res.sendStatus(400);
+    if (req.body.mode === 'unavailable') return void res.sendStatus(503);
     const ok = req.body.usuario === FAKE_USER.usuario && req.body.pass === FAKE_USER.pass;
-    if (!ok && req.body.mode === 'alert') {
-      return void res.send(page('Error', '<script>alert("Usuario y/o Password incorrectos. qa-dialog-private-marker")</script>'));
+    if (!ok && ['alert', 'alert-dom'].includes(req.body.mode)) {
+      const visibleRejection = req.body.mode === 'alert-dom' ? '<p>Usuario o contraseña incorrectos</p>' : '';
+      return void res.send(page('Error', visibleRejection + '<script>alert("Usuario y/o Password incorrectos. qa-dialog-private-marker")</script>'));
     }
+    if (!ok && req.body.mode === 'iframe-rejection') return void res.send(page('Ingreso', '<iframe src="/lwcloud/percamb/fixture-iframe-rejection"></iframe>'));
+    if (!ok && req.body.mode === 'manual-return') return void res.send(loginPage(req.path, 'manual-return', 'password'));
     if (!ok) return void res.status(401).send(page('Error', '<p>Usuario o contraseña incorrectos</p><a href="/lwcloud/fake/login">Volver</a>'));
     if (req.body.mode === 'verify') {
       res.cookie('challenge', 'pending', { httpOnly: true });
       return void res.redirect('/lwcloud/percamb/verificar');
     }
     res.setHeader('set-cookie', SID + '; Path=/; HttpOnly');
-    res.redirect(302, req.path === loginPaths[1] ? '/lwcloud/percamb/rol' + (req.body.mode === 'legacy-results' ? '?legacy=1' : '')
+    const resultsVariant = req.body.mode === 'legacy-results' ? '?legacy=1' : req.body.mode === 'iframe-results' ? '?iframe=1' : '';
+    res.redirect(302, req.path === loginPaths[1] ? '/lwcloud/percamb/rol' + resultsVariant
       : req.body.mode === 'mismatch' ? '/lwcloud/fake/resultados-mismatch' : '/lwcloud/fake/resultados');
   });
+  app.get('/lwcloud/percamb/fixture-iframe-rejection', (_req, res) => res.send(page('Error', '<p>Usuario o contraseña incorrectos</p>')));
   app.get('/lwcloud/percamb/verificar', (_req, res) => res.send(page('Verificación', `<h1>Verificación de seguridad</h1>
     <form method="post"><label>Código de verificación <input name="code" autocomplete="one-time-code"></label>
     <button type="submit">Verificar</button></form>`)));
@@ -162,6 +171,9 @@ export async function startFakePortal() {
 
   app.get(['/lwcloud/fake/resultados', '/lwcloud/percamb/rol'], (req, res) => {
     if (!authed(req)) return void res.redirect(req.path === '/lwcloud/percamb/rol' ? loginPaths[1] : loginPaths[0]);
+    if (req.path === '/lwcloud/percamb/rol' && req.query.iframe === '1') {
+      return void res.send(page('Portal', '<iframe src="/lwcloud/percamb/rol"></iframe>'));
+    }
     const rows = [
       ['28/05/2026', '1001', '30/05/2026', 'Finalizado'],
       ['14/01/2026', '1002', '16/01/2026', 'Finalizado'],

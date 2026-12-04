@@ -19,7 +19,7 @@ export function loginChallenge(snap: RawPageSnapshot) {
 
 /** Selects a unique, visible patient form and uses its own submit control. */
 export async function submitProviderLogin(
-  frame: Frame, config: FormConfig, login: OneUseLogin, signal: AbortSignal, expectedOrigin?: string,
+  frame: Frame, config: FormConfig, login: OneUseLogin, signal: AbortSignal, expectedOrigin?: string, beforeClick?: (frame: Frame) => void,
 ): Promise<LoginSubmission | null> {
   if (signal.aborted) return null;
   const controls = await frame.evaluateHandle(({ usernamePattern, scriptSubmit, selectors, expectedOrigin }) => {
@@ -105,6 +105,7 @@ export async function submitProviderLogin(
         if (!await terms.isChecked({ timeout: 1000 })) return { submitted: false, clear };
         if (signal.aborted) { await clear(); return null; }
       }
+      try { beforeClick?.(frame); } catch { /* Diagnostics never affect the existing click. */ }
       await submit.click({ timeout: 2500, noWaitAfter: true });
       return { submitted: true, clear };
     } catch {

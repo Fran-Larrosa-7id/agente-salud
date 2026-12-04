@@ -22,6 +22,7 @@ import { loginChallenge, submitProviderLogin } from './provider-login.js';
 import type { OneUseLogin } from '../jobs/login-credentials.js';
 import { ProviderParserMismatchError, type BrowserPort, type CentroDmStudyReference, type RdcChacabucoStudyReference, type ProviderStudyList, type ProviderStudyMetadata, type ProviderStructureEvent, type RawElement, type RawPageSnapshot } from './types.js';
 import { evaluateLogin, hasPercambResultsEvidence, isPercambResultsRoute } from './login-detector.js';
+import { PercambLoginObservation } from './percamb-login-diagnostic.js';
 
 export class ProviderUnavailableError extends Error {
   constructor(readonly status: number | null) {
@@ -120,6 +121,8 @@ function isHtmlPayload(buffer: Buffer): boolean {
  * después la usa el agente, siempre a través de las operaciones de solo lectura de BrowserPort.
  */
 export class BrowserSession implements BrowserPort {
+  private percambDiagnostic?: PercambLoginObservation;
+  private stopPercambDiagnostic?: () => void;
   private loginCandidate: { page: Page; id: string } | null = null;
   private percambLoginProbeSignature = '';
   private readonly loginIds = new WeakMap<Page, string>();
@@ -644,7 +647,7 @@ export class BrowserSession implements BrowserPort {
       }
       if (!this.provider.loginPathPattern.test(url.pathname)) continue;
       const result = await submitProviderLogin(frame, config, login, signal,
-        config.selectors ? url.origin : undefined).catch(() => null);
+        config.selectors ? url.origin : undefined, this.percambDiagnostic ? frame => this.percambDiagnostic?.arm(frame) : undefined).catch(() => null);
       if (result) return result;
     }
     if (!this.centroDmPatientEntryOpened) {
@@ -659,13 +662,31 @@ export class BrowserSession implements BrowserPort {
     return null;
   }
 
-  watchLoginResponses(onStatus?: (status: number) => void) {
+  watchLoginResponses(onStatus?: (status: number) => void, diagnosePercamb = false) {
     const labwin = this.provider.id === 'percamb';
     const loginPage = this.mainPage;
     const loginPath = this.provider.loginForm?.selectors?.actionPath;
+    if (labwin && diagnosePercamb) {
+      try {
+        const observer = new PercambLoginObservation(loginPage, this.provider, url => this.policy.isAllowedNavigation(url));
+        this.stopPercambDiagnostic = () => {
+          this.context.off('request', observer.request);
+          this.context.off('requestfailed', observer.failed);
+          loginPage.off('framenavigated', observer.navigated);
+          this.percambDiagnostic = undefined;
+          this.stopPercambDiagnostic = undefined;
+        };
+        this.context.on('request', observer.request);
+        this.context.on('requestfailed', observer.failed);
+        loginPage.on('framenavigated', observer.navigated);
+        this.percambDiagnostic = observer;
+      } catch { this.stopPercambDiagnostic?.(); }
+    }
+    const diagnostic = this.percambDiagnostic;
     let status = 0;
     let rejected = false;
     const onResponse = (response: Response) => {
+      this.percambDiagnostic?.response(response);
       try {
         const request = response.request();
         const frame = request.frame();
@@ -690,10 +711,12 @@ export class BrowserSession implements BrowserPort {
     return {
       status: () => status,
       rejected: () => rejected,
+      diagnostic,
       stop: () => {
         this.context.off('response', onResponse);
         if (labwin) loginPage.off('dialog', onDialog);
       },
+      stopDiagnostic: () => this.stopPercambDiagnostic?.(),
     };
   }
 
@@ -720,6 +743,7 @@ export class BrowserSession implements BrowserPort {
   async close(): Promise<void> {
     if (this.closePromise) return this.closePromise;
     this.closing = true;
+    this.stopPercambDiagnostic?.();
     this.retainedViewers.clear();
     this.waiters.forEach((w) => w(null as unknown as CapturedPdf));
     this.waiters = [];
@@ -771,6 +795,7 @@ export class BrowserSession implements BrowserPort {
     }
     const value = await this.snapshot(this.provider.authenticatedHints, candidate.page).catch(() => null);
     const authenticated = !!value && evaluateLogin(value, this.provider).authenticated;
+    if (value) this.percambDiagnostic?.confirm(value, authenticated && !this.closing);
     this.logPercambLoginProbe('percamb_login_confirm', candidate.page.url(), value, authenticated && !this.closing);
     if (!value || !authenticated || this.closing) return false;
     this.page = this.mainPage = candidate.page;
@@ -779,6 +804,10 @@ export class BrowserSession implements BrowserPort {
   }
 
   async snapshot(hints: string[], page = this.page): Promise<RawPageSnapshot> {
+    const diagnostic = this.percambDiagnostic;
+    const diagnosticRevision = diagnostic?.snapshotRevision();
+    const diagnosticMainFrame = diagnostic ? page.mainFrame() : undefined;
+    let mainEvidence: ReturnType<PercambLoginObservation['mainFrameEvidence']>;
     const frames = page.frames();
     const loginSelectors = this.provider.loginForm?.selectors;
     const passwordSelector = loginSelectors ? `${loginSelectors.form} ${loginSelectors.password}` : undefined;
@@ -795,6 +824,7 @@ export class BrowserSession implements BrowserPort {
         if (i === 0) throw new Error('SNAPSHOT_FAILED');
         continue;
       }
+      if (f === diagnosticMainFrame) mainEvidence = diagnostic?.mainFrameEvidence(part);
       if (!merged) {
         merged = part;
         continue;
@@ -837,6 +867,7 @@ export class BrowserSession implements BrowserPort {
         (resultsRoute && recognizedRows);
       merged.pageType = resultsList && !pdfAction ? 'results_list' : pdfAction || merged.isPdfViewer || merged.pdfEmbeds.length ? 'result_detail' : 'unknown';
     }
+    if (diagnostic && diagnosticRevision !== undefined) diagnostic.stamp(page, merged, diagnosticRevision, mainEvidence);
     return merged;
   }
 

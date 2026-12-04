@@ -12,6 +12,7 @@ import { JobState } from './states.js';
 import { DESKTOP_VIEWPORT } from '../browser/display-profile.js';
 import { loginChallenge } from '../browser/provider-login.js';
 import type { OneUseLogin } from './login-credentials.js';
+import type { PercambDiagnosticOutcome, PercambDiagnosticReceiver, PercambLoginDiagnostic } from '../browser/percamb-login-diagnostic.js';
 
 const S = JobState;
 const importMetadata = () => ({ importedAt: new Date().toISOString(), importedBy: 'agent' as const });
@@ -31,6 +32,7 @@ export interface AgentRunnerOptions {
   createModel: () => AgentModel;
   humanPollMs?: number;
   loginPollMs?: number;
+  percambLoginDiagnostic?: PercambDiagnosticReceiver;
 }
 
 /** Reuses one isolated browser session for sign-in, discovery and import. */
@@ -80,6 +82,12 @@ export class AgentImportRunner implements JobRunner {
     const { job } = this;
     const { provider, config, log } = this.deps;
     this.sensitive = !!credentials;
+    const receiver = credentials && provider.id === 'percamb' ? this.opts.percambLoginDiagnostic : undefined;
+    let reported = false;
+    const report = receiver ? (result: PercambLoginDiagnostic) => {
+      reported = true;
+      void Promise.resolve().then(() => receiver(Object.freeze(result))).catch(() => {});
+    } : undefined;
     try {
       job.transition(S.OPENING_PROVIDER);
       this.openingSession = BrowserSession.open(
@@ -151,7 +159,7 @@ export class AgentImportRunner implements JobRunner {
         signal: this.signal,
         pollMs: this.opts.loginPollMs,
       };
-      const login = credentials ? await this.signIn(session, credentials, options) : await waitForLogin(session, provider, options);
+      const login = credentials ? await this.signIn(session, credentials, options, report) : await waitForLogin(session, provider, options);
       if (login === 'aborted') return;
       if (login === 'timeout') return void job.fail(S.AUTH_TIMEOUT, job.state === S.HUMAN_ACTION_REQUIRED ? 'HUMAN_ACTION_TIMEOUT' : 'LOGIN_TIMEOUT');
       if (this.signal.aborted) return;
@@ -163,16 +171,27 @@ export class AgentImportRunner implements JobRunner {
       this.handleError(e);
     } finally {
       credentials?.cancel();
+      if (!reported) report?.({
+        contexto_nuevo: false,
+        envio_unico: false,
+        respuesta_correlacionada: false,
+        resultados_confirmados: false,
+        sin_fallback: true,
+        veredicto: 'inconcluso',
+      });
     }
   }
 
-  private async signIn(session: BrowserSession, credentials: OneUseLogin, options: Parameters<typeof waitForLogin>[2]) {
+  private async signIn(session: BrowserSession, credentials: OneUseLogin, options: Parameters<typeof waitForLogin>[2],
+    report?: (result: PercambLoginDiagnostic) => void) {
     const { provider, log } = this.deps;
     const deadline = Date.now() + Math.min(provider.loginForm?.readyTimeoutMs ?? 3500, options.timeoutMs);
     const labwin = provider.id === 'percamb';
     const responses = session.watchLoginResponses(labwin
       ? status => log.info(this.job.id, 'percamb_login_response', { status })
-      : undefined);
+      : undefined, !!report);
+    const { diagnostic } = responses;
+    let outcome: PercambDiagnosticOutcome = 'incomplete';
     let submission: Awaited<ReturnType<BrowserSession['submitLogin']>> = null;
     const clear = async () => {
       const inputs = submission;
@@ -183,7 +202,10 @@ export class AgentImportRunner implements JobRunner {
       try {
         while (!this.signal.aborted && Date.now() < deadline) {
           const snap = await session.loginSnapshot(provider.authenticatedHints, true).catch(() => null);
-          if (snap && (loginChallenge(snap) || evaluateLogin(snap, provider).authenticated)) break;
+          const challenge = snap && loginChallenge(snap);
+          const authenticated = !!snap && !challenge && evaluateLogin(snap, provider).authenticated;
+          diagnostic?.beforeSubmit(snap, authenticated);
+          if (challenge || authenticated) break;
           submission = await session.submitLogin(credentials, this.signal);
           if (submission) break;
           await sleep(options.pollMs ?? 250, this.signal);
@@ -191,6 +213,7 @@ export class AgentImportRunner implements JobRunner {
       } finally {
         credentials.revoke();
       }
+      diagnostic?.submission(submission?.submitted === true);
       if (labwin && !this.signal.aborted) log.info(this.job.id, 'percamb_login_attempt', {
         outcome: submission?.submitted ? 'clicked' : submission ? 'interrupted' : 'form_not_submitted',
       });
@@ -199,7 +222,7 @@ export class AgentImportRunner implements JobRunner {
       // These providers expose navigation/listing signals but no verified way to
       // attribute acceptance to the exact submitted credentials. Continue the
       // transient session only. The vault callback is never invoked here.
-      return await waitForLogin({
+      const login = await waitForLogin({
         snapshot: hints => session.loginSnapshot(hints, true),
         confirmLogin: snap => session.confirmLogin(snap),
       }, provider, {
@@ -227,13 +250,25 @@ export class AgentImportRunner implements JobRunner {
           if (this.signal.aborted) return;
           await session.activePage().bringToFront().catch(() => {});
           if (!this.signal.aborted) {
+            diagnostic?.handoff();
             this.job.transition(S.HUMAN_ACTION_REQUIRED, { reason: challenge || (returnedToForm ? 'login_form_returned' : 'ambiguous') });
           }
         },
       });
+      if (login === 'authenticated') outcome = 'authenticated';
+      else if (login === 'timeout') outcome = 'timeout';
+      else if (this.job.errorCode === 'INVALID_LAB_CREDENTIALS') outcome = 'rejected';
+      return login;
     } finally {
       responses.stop();
-      await clear();
+      try {
+        await clear();
+      } finally {
+        if (diagnostic) {
+          responses.stopDiagnostic();
+          report?.(diagnostic.finish(outcome === 'authenticated' && this.signal.aborted ? 'incomplete' : outcome));
+        }
+      }
     }
   }
 

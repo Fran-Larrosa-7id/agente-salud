@@ -1,6 +1,8 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import type { IncomingMessage } from 'node:http';
+import { TLSSocket } from 'node:tls';
 import express, { type Express, type Request } from 'express';
-import type { Config } from '../config.js';
+import { isLabTrialLoopbackAddress, type Config } from '../config.js';
 import type { JobManager } from '../jobs/job-manager.js';
 import type { GoogleServices } from './google-services.js';
 import { DRIVE_SCOPE } from './google-oauth.js';
@@ -20,6 +22,20 @@ export function requestOrigin(req: RequestLike, config?: Config): string | null 
   if (config?.publicBaseUrl) return config.publicBaseUrl;
   if (!req.headers.host) return null;
   try { return new URL(`${isSecureRequest(req) ? 'https' : 'http'}://${req.headers.host}`).origin; } catch { return null; }
+}
+
+/** The vault trial accepts direct requests only, including the noVNC upgrade. */
+export function allowsLabTrialRequest(req: IncomingMessage, config?: Config): boolean {
+  if (!config?.labCredentialsEncryptionKey) return true;
+  if (!config.publicBaseUrl || !isLabTrialLoopbackAddress(req.socket.remoteAddress) ||
+      !isLabTrialLoopbackAddress(req.socket.localAddress)) return false;
+  if (Object.keys(req.headers).some(name => name === 'forwarded' || name === 'via' ||
+      name.startsWith('x-forwarded-') || name === 'x-real-ip')) return false;
+  const origin = new URL(config.publicBaseUrl);
+  const encrypted = req.socket instanceof TLSSocket && req.socket.encrypted;
+  const port = Number(origin.port || (origin.protocol === 'https:' ? 443 : 80));
+  return (encrypted ? 'https:' : 'http:') === origin.protocol && req.socket.localPort === port &&
+    req.headersDistinct.host?.length === 1 && req.headers.host === origin.host;
 }
 const cookie = (req: RequestLike, name: string) => new RegExp('(?:^|;\\s*)' + name + '=([a-f0-9]{64})(?:;|$)').exec(req.headers.cookie || '')?.[1] || '';
 /** Cuenta de Google con la que se ingresó por última vez en este dispositivo: se le sugiere a Google (login_hint)

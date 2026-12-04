@@ -8,10 +8,11 @@ import path from 'node:path';
 import { isUuid } from '../jobs/file-store.js';
 import { SelectionError } from '../jobs/job.js';
 import { ManagerError, type JobManager } from '../jobs/job-manager.js';
+import type { LoginCredentials } from '../jobs/login-credentials.js';
 import type { ProviderConfig } from '../providers/types.js';
 import { streamJobEvents } from './sse.js';
 import { desktopHtml, interactive, type RemoteDesktop } from './remote-desktop.js';
-import { installPortalAuth, isSecureRequest, requestOrigin } from './portal-auth.js';
+import { allowsLabTrialRequest, installPortalAuth, isSecureRequest, requestOrigin } from './portal-auth.js';
 import { installLegalPages, legalPagesEnabled } from './legal-pages.js';
 import type { GoogleServices } from './google-services.js';
 import { CloudError } from '../storage/errors.js';
@@ -23,6 +24,8 @@ export interface AppDeps {
   providers: Record<string, ProviderConfig>;
   desktop?: RemoteDesktop;
   google?: GoogleServices;
+  /** An injected runner with proof of the exact credential attempt may opt in for its providers. */
+  canConfirmLabCredentials?: (provider: ProviderConfig) => boolean;
   /** Páginas legales: siempre publicadas salvo que se pase false. */
   legalPages?: boolean;
   info: {
@@ -34,10 +37,16 @@ export interface AppDeps {
   };
 }
 
-export function createApp({ config, manager, providers, info, desktop, google, legalPages = legalPagesEnabled() }: AppDeps) {
+export function createApp({ config, manager, providers, info, desktop, google, canConfirmLabCredentials, legalPages = legalPagesEnabled() }: AppDeps) {
   const app = express();
   app.disable('x-powered-by');
   app.set('etag', false);
+  app.use((req, res, next) => {
+    if (!allowsLabTrialRequest(req, config)) {
+      return void res.set('cache-control', 'no-store').status(403).json({ error: 'LAB_TRIAL_REQUIRES_DIRECT_LOOPBACK' });
+    }
+    next();
+  });
   app.get('/health', (_req, res) => res.set('cache-control', 'no-store').json({ ok: true }));
   // Públicas, sin sesión: se registran antes de la autenticación del Portal.
   installLegalPages(app, legalPages);
@@ -164,6 +173,26 @@ export function createApp({ config, manager, providers, info, desktop, google, l
     });
   });
 
+  const credentialVault = (provider: string) =>
+    labLoginForms && Object.hasOwn(labLoginForms, provider) ? google?.labCredentials : undefined;
+  const canRemember = (provider: string) => canConfirmLabCredentials?.(providers[provider]) === true;
+  app.get('/api/lab-credentials/:provider', (req, res) => {
+    if (req.headers['sec-fetch-site'] === 'cross-site' ||
+        (req.headers.origin && req.headers.origin !== requestOrigin(req, config))) {
+      return void res.status(403).json({ error: 'ORIGIN_NOT_ALLOWED' });
+    }
+    const provider = String(req.params.provider);
+    const vault = credentialVault(provider);
+    res.json({ enabled: !!vault && canRemember(provider), saved: vault?.metadata(access.owner(req)!, provider) ?? null });
+  });
+  app.delete('/api/lab-credentials/:provider', (req, res) => {
+    const provider = String(req.params.provider);
+    const vault = credentialVault(provider);
+    if (!vault) return void res.status(404).json({ error: 'LAB_CREDENTIALS_UNAVAILABLE' });
+    vault.forget(access.owner(req)!, provider);
+    res.status(204).end();
+  });
+
   app.post('/api/imports/:provider', (req, res) => {
     const provider = String(req.params.provider);
     const credentials = req.body?.credentials;
@@ -183,7 +212,11 @@ export function createApp({ config, manager, providers, info, desktop, google, l
         if (labLoginTerms && Object.hasOwn(labLoginTerms, provider) && credentials.providerTermsAccepted !== true) {
           return void res.status(400).json({ error: 'LAB_TERMS_REQUIRED' });
         }
-        if (typeof credentials.username !== 'string' || !credentials.username.trim() || credentials.username.length > 256 ||
+        if (credentials.useSaved === true) {
+          if (credentials.username !== undefined || credentials.password !== undefined || credentials.remember === true) {
+            return void res.status(400).json({ error: 'INVALID_LAB_LOGIN' });
+          }
+        } else if (typeof credentials.username !== 'string' || !credentials.username.trim() || credentials.username.length > 256 ||
             typeof credentials.password !== 'string' || !credentials.password || credentials.password.length > 512) {
           return void res.status(400).json({ error: 'INVALID_LAB_LOGIN' });
         }
@@ -194,11 +227,22 @@ export function createApp({ config, manager, providers, info, desktop, google, l
         if (status === 'reconnect_required') return void res.status(409).json({ error: 'DRIVE_TOKEN_EXPIRED' });
       }
       if (req.body?.layout !== undefined && !['mobile', 'desktop'].includes(req.body.layout)) return void res.status(400).json({ error: 'INVALID_DISPLAY' });
-      const job = manager.create(provider, owner, req.body?.layout === 'mobile' ? 'mobile' : 'desktop',
-        credentials && {
-          username: credentials.username, password: credentials.password,
-          ...(labLoginTerms && Object.hasOwn(labLoginTerms, provider) ? { providerTermsAccepted: true } : {}),
-        });
+      let login: LoginCredentials | undefined;
+      let onLoginConfirmed: (() => void) | undefined;
+      if (credentials !== undefined) {
+        const vault = credentialVault(provider);
+        if (credentials.useSaved === true) {
+          if (!vault) return void res.status(404).json({ error: 'LAB_CREDENTIALS_UNAVAILABLE' });
+          const saved = vault.forAuthorizedSearch(owner, provider);
+          if (!saved) return void res.status(409).json({ error: 'LAB_CREDENTIALS_NOT_FOUND' });
+          login = saved;
+        } else {
+          login = { username: credentials.username, password: credentials.password };
+          if (credentials.remember === true && vault && canRemember(provider)) onLoginConfirmed = vault.prepare(owner, provider, login);
+        }
+        if (labLoginTerms && Object.hasOwn(labLoginTerms, provider)) login.providerTermsAccepted = true;
+      }
+      const job = manager.create(provider, owner, req.body?.layout === 'mobile' ? 'mobile' : 'desktop', login, onLoginConfirmed);
       res.status(201).json({ jobId: job.id, remoteLogin: config.remoteLogin, storageBackend: config.storageProvider });
     } catch (e) {
       if (e instanceof ManagerError) {

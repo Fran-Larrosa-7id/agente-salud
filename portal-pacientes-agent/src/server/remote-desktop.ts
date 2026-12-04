@@ -10,7 +10,7 @@ import type { ImportJob } from '../jobs/job.js';
 import { JobState as S } from '../jobs/states.js';
 import type { JobManager } from '../jobs/job-manager.js';
 import { silentLogger, type Logger } from '../security/logger.js';
-import { requestOrigin, type PortalAccess } from './portal-auth.js';
+import { allowsLabTrialRequest, requestOrigin, type PortalAccess } from './portal-auth.js';
 import type { Config } from '../config.js';
 import { captureArguments } from './capture-mode.js';
 
@@ -164,7 +164,7 @@ export class RemoteDesktop {
     let originAllowed = false;
     try { originAllowed = !!req.headers.origin && new URL(req.headers.origin).origin === requestOrigin(req, this.config); } catch {}
     const authorized = () => !this.access || (!!desktop && this.access.owner(req) === desktop.job.ownerUserId);
-    if (!match || !desktop || desktop.job.id !== match[1] || !interactive(manager.get(match[1])) || !authorized() || !originAllowed || !token || !timingSafeEqual(Buffer.from(token), Buffer.from(desktop.token))) {
+    if (!allowsLabTrialRequest(req, this.config) || !match || !desktop || desktop.job.id !== match[1] || !interactive(manager.get(match[1])) || !authorized() || !originAllowed || !token || !timingSafeEqual(Buffer.from(token), Buffer.from(desktop.token))) {
       socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
       return;
     }

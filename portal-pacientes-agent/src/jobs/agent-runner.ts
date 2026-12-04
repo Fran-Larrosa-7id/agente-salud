@@ -162,7 +162,7 @@ export class AgentImportRunner implements JobRunner {
     } catch (e) {
       this.handleError(e);
     } finally {
-      credentials?.revoke();
+      credentials?.cancel();
     }
   }
 
@@ -196,6 +196,9 @@ export class AgentImportRunner implements JobRunner {
       });
 
       const autoWait = Date.now() + Math.min(submission?.submitted ? 6500 : 900, options.timeoutMs);
+      // These providers expose navigation/listing signals but no verified way to
+      // attribute acceptance to the exact submitted credentials. Continue the
+      // transient session only. The vault callback is never invoked here.
       return await waitForLogin({
         snapshot: hints => session.loginSnapshot(hints, true),
         confirmLogin: snap => session.confirmLogin(snap),

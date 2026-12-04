@@ -7,6 +7,7 @@
   const A = P.actions;
   const F = (P.flow = { step: 'select', inst: null, found: [], selected: new Set(), q: '', more: false, run: 0, retried: {}, saved: [], existing: [], returnTo: '#/estudios', live: null });
 
+  let labDispose = () => {};
   const STEPS = ['Institución', 'Autorización', 'Búsqueda', 'Selección'];
   const LIVE_STEPS = ['Institución', 'Inicio de sesión', 'Búsqueda', 'Descarga'];
   const STEP_INDEX = { select: 0, explain: 1, connect: 1, search: 2, results: 3, success: 4, wait: 1, lsearch: 2, lparser: 2, lresults: 3, download: 3 };
@@ -15,6 +16,7 @@
 
   P.startFlow = function (query) {
     F.run++;
+    labDispose();
     P.ui.justImported = null;
     liveClose(!(query && query.get('job') === F.live?.jobId));
     Object.assign(F, { step: 'select', inst: null, found: [], selected: new Set(), q: '', more: false, saved: [], existing: [], live: null, recovering: false });
@@ -42,7 +44,7 @@
       });
     }
   };
-  P.leaveFlow = () => { F.run++; liveClose(true); };
+  P.leaveFlow = () => { F.run++; labDispose(); liveClose(true); };
 
   P.renderFlow = function () {
     return (
@@ -77,6 +79,8 @@
   }
 
   P.mountFlow = function () {
+    labDispose();
+    labDispose = () => {};
     stepper();
     const v = document.getElementById('flow-view');
     const html = {
@@ -84,10 +88,8 @@
       wait: viewWait, human: viewHuman, lsearch: viewLiveSearch, lparser: viewParserMismatch, lresults: viewLiveResults, download: viewDownload, lerror: viewLiveError,
     }[F.step]();
     v.innerHTML = '<div class="fv fv-' + F.step + '">' + html + '</div>';
-    v.querySelector('#lab-login-form')?.addEventListener('submit', event => {
-      event.preventDefault();
-      void openLive(event.submitter || event.currentTarget.querySelector('[type=submit]'), event.currentTarget);
-    });
+    const labForm = v.querySelector('#lab-login-form');
+    if (labForm) labDispose = mountLabAccess(v, labForm, P.inst(F.inst));
     document.title = steps()[Math.min(stepIndex(), 3)] + ' · Traer mis estudios · Portal de Pacientes';
     window.scrollTo(0, 0);
     const h = v.querySelector('h1');
@@ -537,10 +539,22 @@
       '<p class="flow-sub">' + (F.searchForUnavailable === i.id
         ? 'Ingresá con tu cuenta de esta institución. Después vas a poder elegir el estudio que querés volver a traer.'
         : 'Ingresá los datos que usás en esta institución para buscar tus estudios.') + '</p>' +
-      '<form id="lab-login-form" method="post" autocomplete="off">' +
+      '<section class="lab-access" aria-label="Cómo ingresar" id="lab-access-choices">' +
+      '<p id="lab-saved-user" class="lab-saved-user" hidden></p>' +
+      '<button type="button" class="btn btn-accent btn-lg" id="lab-use-saved" hidden>Usar mis datos guardados</button>' +
+      '<button type="button" class="btn btn-secondary btn-lg" id="lab-manual">Escribir mis datos</button>' +
+      '<button type="button" class="btn btn-secondary" id="lab-update" hidden>Actualizar mis datos</button>' +
+      '<button type="button" class="btn btn-ghost" id="lab-forget" hidden>Olvidar mis datos</button></section>' +
+      '<div id="lab-access-status" class="lab-access-status" role="status"></div>' +
+      '<form id="lab-login-form" method="post" autocomplete="off" hidden>' +
+      '<fieldset id="lab-manual-fields" class="lab-manual-fields">' +
+      '<legend class="sr-only">Datos de acceso al laboratorio</legend>' +
       '<div class="field"><label for="lab-username">' + P.esc(usernameLabel) + '</label><input class="input input-lg" id="lab-username" maxlength="256" autocapitalize="none" spellcheck="false" required></div>' +
-      '<div class="field"><label for="lab-password">' + (termsUrl ? 'Contraseña o número de acceso' : 'Contraseña') + '</label><input class="input input-lg" id="lab-password" type="password" maxlength="512" required></div>' +
-      '<label class="lab-consent"><input id="lab-consent" type="checkbox" required><span>Autorizo al Portal de Pacientes a usar estos datos para iniciar sesión en ' + i.name + '. Tu contraseña se usa solo para esta conexión.</span></label>' +
+      '<div class="field"><label for="lab-password">' + (termsUrl ? 'Contraseña o número de acceso' : 'Contraseña') + '</label><input class="input input-lg" id="lab-password" type="password" maxlength="512" required>' +
+      '<button type="button" class="btn btn-ghost" id="lab-toggle-password" aria-controls="lab-password">Mostrar contraseña</button></div>' +
+      '<label id="lab-remember-label" class="lab-consent" hidden><input id="lab-remember" type="checkbox" aria-describedby="lab-remember-help"><span>Recordar mis datos para la próxima vez</span></label>' +
+      '<p id="lab-remember-help" class="lab-access-help" hidden>Se guardan cifrados en tu cuenta del Portal, no en este dispositivo. Podés borrarlos cuando quieras.</p></fieldset>' +
+      '<label class="lab-consent"><input id="lab-consent" type="checkbox" required><span>Autorizo al Portal de Pacientes a usar estos datos para iniciar sesión en ' + i.name + ' en esta búsqueda.</span></label>' +
       (termsUrl ? '<label class="lab-consent"><input id="lab-terms" type="checkbox" required><span>Acepto los <a class="link" href="' +
         P.esc(termsUrl) + '" target="_blank" rel="noopener noreferrer">términos y condiciones</a> de ' + i.name + '.</span></label>' : '') +
       '<div id="live-open-error"></div>' +
@@ -568,7 +582,73 @@
     );
   }
 
+  function mountLabAccess(view, form, institution) {
+    const get = (id) => view.querySelector('#lab-' + id);
+    const status = get('access-status');
+    const manual = get('manual'), useSaved = get('use-saved'), update = get('update'), forget = get('forget');
+    const fields = get('manual-fields'), user = get('username'), password = get('password');
+    const remember = get('remember'), label = get('remember-label'), help = get('remember-help');
+    const toggle = get('toggle-password'), savedUser = get('saved-user');
+    let mode = '', saved = null, enabled = false, disposed = false, loading = false;
+    const active = () => !disposed && form.isConnected;
+    function setPasswordHidden() { password.type = 'password'; toggle.textContent = 'Mostrar contraseña'; }
+    function refresh() {
+      useSaved.hidden = update.hidden = forget.hidden = savedUser.hidden = !saved;
+      savedUser.textContent = saved ? 'Usuario guardado: ' + saved.maskedUsername : '';
+      manual.textContent = saved ? 'Usar otros datos de acceso' : 'Escribir mis datos';
+      label.hidden = help.hidden = !enabled || (mode !== 'update' && !!saved);
+      remember.disabled = label.hidden;
+      if (remember.disabled) remember.checked = false;
+    }
+    function setMode(next) {
+      form.reset(); setPasswordHidden();
+      view.querySelector('#live-open-error').replaceChildren();
+      mode = next; status.textContent = '';
+      form.hidden = !mode;
+      fields.hidden = fields.disabled = mode === 'saved';
+      refresh();
+      if (mode === 'manual' || mode === 'update') user.focus({ preventScroll: false });
+      if (mode === 'saved') get('consent').focus({ preventScroll: false });
+    }
+    manual.addEventListener('click', () => setMode('manual'));
+    update.addEventListener('click', () => setMode('update'));
+    useSaved.addEventListener('click', () => setMode('saved'));
+    toggle.addEventListener('click', () => {
+      if (password.type === 'password') { password.type = 'text'; toggle.textContent = 'Ocultar contraseña'; }
+      else setPasswordHidden();
+    });
+    forget.addEventListener('click', async () => {
+      const confirmed = await P.confirm({ title: '¿Olvidar los datos guardados?',
+        text: 'La próxima vez vas a tener que volver a escribirlos. No se borrarán tus estudios.',
+        confirmLabel: 'Olvidar mis datos', cancelLabel: 'Conservar' });
+      if (!confirmed || !active()) return;
+      const done = P.busy(forget, 'Borrando.');
+      try {
+        await P.agent.forgetLabCredentials(institution.live);
+        if (!active()) return;
+        saved = null; setMode(''); status.textContent = 'Borramos los datos guardados de esta institución.'; manual.focus();
+      } catch { if (active()) status.textContent = 'No pudimos borrar los datos. Volvé a intentar.'; }
+      finally { done(); }
+    });
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      if (!active() || loading || form.hidden || !form.checkValidity()) return;
+      const submit = event.submitter || form.querySelector('[type=submit]');
+      loading = true;
+      void openLive(submit, form, mode === 'saved').finally(() => { loading = false; setPasswordHidden(); });
+    });
+    if (P.authMode === 'google') void P.agent.labCredentials(institution.live).then((data) => {
+      if (!active()) return;
+      enabled = data?.enabled === true;
+      saved = enabled && typeof data?.saved?.maskedUsername === 'string' ? data.saved : null;
+      refresh();
+    }).catch(() => {}); // El acceso manual no depende de la función experimental.
+    return () => { disposed = true; form.reset(); user.value = ''; password.value = ''; };
+  }
+
   const OPEN_ERRORS = {
+    LAB_CREDENTIALS_NOT_FOUND: ['No encontramos tus datos guardados', 'Elegí usar otros datos de acceso y escribilos otra vez.'],
+    LAB_CREDENTIALS_UNAVAILABLE: ['Los datos guardados no están disponibles', 'Podés escribir tus datos de acceso.'],
     LAB_LOGIN_REQUIRES_HTTPS: ['Necesitamos una conexión segura', 'Abrí el Portal por HTTPS para conectar con el laboratorio.'],
     LAB_LOGIN_CONSENT_REQUIRED: ['Confirmá el permiso', 'Marcá la casilla para autorizar esta conexión.'],
     LAB_TERMS_REQUIRED: ['Confirmá los términos de la institución', 'Marcá la casilla de términos y condiciones para continuar.'],
@@ -580,7 +660,7 @@
   };
 
   A['live-open'] = el => openLive(el);
-  async function openLive(el, form) {
+  async function openLive(el, form, useSaved = false) {
     if (el.disabled || form && !secureLabOrigin()) return;
     const i = P.inst(F.inst);
     const box = document.getElementById('live-open-error');
@@ -602,8 +682,11 @@
     let res;
     try {
       const request = P.agent.start(i.live, form ? {
-        username: form.querySelector('#lab-username').value,
-        password: form.querySelector('#lab-password').value,
+        ...(useSaved ? { useSaved: true } : {
+          username: form.querySelector('#lab-username').value,
+          password: form.querySelector('#lab-password').value,
+          ...(form.querySelector('#lab-remember').checked && !form.querySelector('#lab-remember').disabled ? { remember: true } : {}),
+        }),
         consent: form.querySelector('#lab-consent').checked,
         providerTermsAccepted: form.querySelector('#lab-terms')?.checked,
       } : undefined);

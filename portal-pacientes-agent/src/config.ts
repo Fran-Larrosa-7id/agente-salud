@@ -11,6 +11,7 @@ export interface Config {
   storageProvider: 'local' | 'google_drive';
   publicBaseUrl: string | null;
   databasePath: string;
+  labCredentialsEncryptionKey?: string;
   google: { clientId: string; clientSecret: string; redirectUri: string; sessionSecret: string; encryptionKey: string; allowedEmails: string[]; allowedSubs: string[] } | null;
   port: number;
   host: string;
@@ -65,6 +66,10 @@ export const AGENT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.ur
 
 type Env = Record<string, string | undefined>;
 
+export function isLabTrialLoopbackAddress(address: string | undefined): boolean {
+  return address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1';
+}
+
 function int(env: Env, key: string, fallback: number): number {
   const raw = env[key];
   if (raw === undefined || raw === '') return fallback;
@@ -110,6 +115,12 @@ export function loadConfig(env: Env = process.env, argv: string[] = process.argv
   const password = env.PORTAL_AUTH_PASSWORD || '';
   const username = env.PORTAL_AUTH_USER || '1234';
   const authMode = env.AUTH_MODE || 'pilot';
+  const host = env.HOST || '127.0.0.1';
+  const port = int(env, 'PORT', 8787);
+  const labCredentialsEnabled = bool(env, 'LAB_CREDENTIALS_ENABLED', false);
+  if (labCredentialsEnabled && (env.NODE_ENV !== 'test' || authMode !== 'google' || runner !== 'agent')) {
+    throw new Error('LAB_CREDENTIALS_ENABLED requiere NODE_ENV=test, modo Google y runner agent.');
+  }
   if (!env.AUTH_MODE && (env.GOOGLE_CLIENT_ID || env.GOOGLE_CLIENT_SECRET)) throw new Error('Credenciales Google requieren AUTH_MODE explicito; no se habilita el piloto implicitamente.');
   const storageProvider = env.STORAGE_PROVIDER || 'local';
   if (!['pilot', 'google'].includes(authMode) || !['local', 'google_drive'].includes(storageProvider)) throw new Error('AUTH_MODE o STORAGE_PROVIDER invalido.');
@@ -120,8 +131,15 @@ export function loadConfig(env: Env = process.env, argv: string[] = process.argv
   if (authMode === 'google') {
     if (int(env, 'MAX_CONCURRENT_JOBS', 1) !== 1) throw new Error('Google alpha requiere MAX_CONCURRENT_JOBS=1.');
     const base = new URL(env.PUBLIC_BASE_URL || 'invalid:');
-    const localHttp = env.NODE_ENV !== 'production' && base.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(base.hostname);
+    const loopback = ['localhost', '127.0.0.1'].includes(base.hostname) || labCredentialsEnabled && base.hostname === '[::1]';
+    const localHttp = env.NODE_ENV !== 'production' && base.protocol === 'http:' && loopback;
     if ((!localHttp && base.protocol !== 'https:') || base.username || base.password || base.pathname !== '/' || base.search || base.hash || env.PUBLIC_BASE_URL !== base.origin) throw new Error('PUBLIC_BASE_URL requiere un origen HTTPS exacto, sin slash final.');
+    if (labCredentialsEnabled && (!loopback || base.protocol !== 'http:' ||
+        !['127.0.0.1', '::1'].includes(host) ||
+        (base.hostname !== 'localhost' && base.hostname !== (host === '::1' ? '[::1]' : host)) ||
+        Number(base.port || 80) !== port)) {
+      throw new Error('LAB_CREDENTIALS_ENABLED requiere PUBLIC_BASE_URL y HOST loopback compatibles, HTTP directo y el mismo PORT.');
+    }
     publicBaseUrl = base.origin;
     if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) throw new Error('Faltan GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET.');
     if (env.GOOGLE_REDIRECT_URI !== base.origin + '/api/auth/google/callback') throw new Error('GOOGLE_REDIRECT_URI no coincide con PUBLIC_BASE_URL.');
@@ -136,6 +154,18 @@ export function loadConfig(env: Env = process.env, argv: string[] = process.argv
     google = { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET, redirectUri: env.GOOGLE_REDIRECT_URI, sessionSecret: env.SESSION_SECRET,
       encryptionKey: env.TOKEN_ENCRYPTION_KEY, allowedEmails: (env.GOOGLE_ALLOWED_EMAILS || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean), allowedSubs: (env.GOOGLE_ALLOWED_SUBS || '').split(',').map(s => s.trim()).filter(Boolean) };
   }
+  let labCredentialsEncryptionKey: string | undefined;
+  if (labCredentialsEnabled && google) {
+    const key = env.LAB_CREDENTIALS_ENCRYPTION_KEY || '';
+    const bytes = Buffer.from(key, 'base64');
+    if (bytes.length !== 32 || bytes.toString('base64') !== key || bytes.equals(Buffer.from(google.encryptionKey, 'base64'))) {
+      throw new Error('LAB_CREDENTIALS_ENCRYPTION_KEY requiere 32 bytes en base64, independiente de TOKEN_ENCRYPTION_KEY.');
+    }
+    if (bool(env, 'PROVIDER_DEBUG_STRUCTURE', false) || bool(env, 'PIXEON_DEBUG_KEEP_VIEWER_OPEN', false) || bool(env, 'RDC_DEBUG_KEEP_MODAL_OPEN', false)) {
+      throw new Error('LAB_CREDENTIALS_ENABLED requiere depuracion desactivada.');
+    }
+    labCredentialsEncryptionKey = key;
+  }
   if (username.includes(':')) throw new Error('PORTAL_AUTH_USER no puede contener dos puntos.');
   if (authMode === 'pilot' && env.NODE_ENV === 'production' && !password) throw new Error('Producción requiere PORTAL_AUTH_PASSWORD.');
   if (bool(env, 'REMOTE_LOGIN', false) && ((authMode === 'pilot' && !password) || bool(env, 'HEADLESS', false) || int(env, 'MAX_CONCURRENT_JOBS', 1) !== 1)) throw new Error('REMOTE_LOGIN requiere autenticación, navegador visible y un único job.');
@@ -143,8 +173,9 @@ export function loadConfig(env: Env = process.env, argv: string[] = process.argv
 
   return {
     authMode: authMode as Config['authMode'], storageProvider: storageProvider as Config['storageProvider'], publicBaseUrl, databasePath, google,
-    port: int(env, 'PORT', 8787),
-    host: env.HOST || '127.0.0.1',
+    labCredentialsEncryptionKey,
+    port,
+    host,
     allowedOrigins: (env.ALLOWED_ORIGINS ||
       'http://127.0.0.1:8000,http://localhost:8000,http://127.0.0.1:8765,http://localhost:8765')
       .split(',')

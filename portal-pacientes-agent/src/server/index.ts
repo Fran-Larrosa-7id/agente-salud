@@ -14,7 +14,7 @@ import { RemoteDesktop } from './remote-desktop.js';
 import { createGoogleServices } from './google-services.js';
 import { PendingImports } from '../storage/pending-imports.js';
 
-loadDotEnv();
+if (process.env.SYNTHETIC_ONLY !== '1') loadDotEnv();
 const config = loadConfig();
 process.umask(0o077);
 const google = createGoogleServices(config);

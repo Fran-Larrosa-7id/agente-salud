@@ -29,6 +29,7 @@ test('Pérez Cambet: login invisible, PDF en Drive, privacidad y fallback en la 
   const config = googleTestConfig();
   config.headless = true;
   config.remoteLogin = true;
+  config.labCredentialsEncryptionKey = Buffer.alloc(32, 73).toString('base64');
   const mock = new MockGoogle();
   const google = createGoogleServices(config, mock.fetch)!;
   google.drive = new GoogleDriveStorage(google.db, google.oauth, mock.fetch, async () => {});
@@ -73,6 +74,8 @@ test('Pérez Cambet: login invisible, PDF en Drive, privacidad y fallback en la 
     const urls: string[] = [];
     context.on('request', req => { urls.push(req.url()); });
     await page.goto(base + '/#/traer?inst=pc');
+    await page.getByRole('button', { name: 'Escribir mis datos' }).click();
+    assert.equal(await page.locator('#lab-remember').isVisible(), false);
     await page.getByLabel('Usuario o DNI').fill(FAKE_USER.usuario);
     await page.getByLabel('Contraseña', { exact: true }).fill('qa-deliberately-invalid');
     const consent = page.getByRole('checkbox', { name: /Autorizo al Portal de Pacientes/ });
@@ -82,7 +85,7 @@ test('Pérez Cambet: login invisible, PDF en Drive, privacidad y fallback en la 
     await page.getByRole('button', { name: 'Conectar y buscar estudios' }).click();
     assert.equal(manager.activeCount(), 0, 'the form requires explicit consent');
     const start = (credentials: unknown) => context.request.post(base + '/api/imports/percamb', { headers: { Origin: base }, data: { credentials } });
-    const missingConsent = await start({ username: FAKE_USER.usuario, password: FAKE_USER.pass });
+    const missingConsent = await start({ username: FAKE_USER.usuario, password: FAKE_USER.pass, remember: true });
     assert.equal(missingConsent.status(), 400);
     assert.deepEqual(await missingConsent.json(), { error: 'LAB_LOGIN_CONSENT_REQUIRED' });
     await consent.press('Space');
@@ -94,11 +97,14 @@ test('Pérez Cambet: login invisible, PDF en Drive, privacidad y fallback en la 
     await page.getByRole('button', { name: 'Conectar y buscar estudios' }).click();
     await page.getByRole('heading', { name: 'El laboratorio rechazó los datos de acceso' }).waitFor();
     await waitFor(() => manager.activeCount() === 0);
+    assert.equal(google.labCredentials?.metadata(owner.id, 'percamb'), null, 'wrong password must not be saved');
     provider.loginUrl = loginUrl + '?mode=legacy-results';
     await page.getByRole('button', { name: 'Volver a intentar' }).click();
+    await page.getByRole('button', { name: 'Escribir mis datos' }).click();
     await page.getByLabel('Usuario o DNI').fill(FAKE_USER.usuario);
     await page.getByLabel('Contraseña', { exact: true }).fill(FAKE_USER.pass);
-    await page.getByRole('checkbox').check();
+    assert.equal(await page.locator('#lab-remember').isVisible(), false);
+    await page.locator('#lab-consent').check();
     const started = page.waitForResponse(res => res.url() === base + '/api/imports/percamb' && res.status() === 201);
     await page.getByRole('button', { name: 'Conectar y buscar estudios' }).click();
     const reply = await (await started).text();
@@ -108,6 +114,8 @@ test('Pérez Cambet: login invisible, PDF en Drive, privacidad y fallback en la 
     const sse = fetch(jobUrl + '/events', { headers: { Cookie: 'portal_session=' + cookie } }).then(res => res.text());
     assert.equal((await fetch(jobUrl, { headers: { Cookie: 'portal_session=' + other.cookie } })).status, 404);
     await page.waitForSelector('.res-list');
+    assert.equal(google.labCredentials?.metadata(owner.id, 'percamb'), null, 'the real runner continues the search without saving');
+    assert.equal(google.labCredentials?.metadata(other.owner.id, 'percamb'), null);
     assert.equal(context.pages().length, 1);
     assert.equal(job.selection.length, 0);
     assert.ok(job.eventsSince(0).some(event => event.type === 'signing_in'));
@@ -142,9 +150,10 @@ test('Pérez Cambet: login invisible, PDF en Drive, privacidad y fallback en la 
     provider.loginUrl = loginUrl + '?mode=verify&visible=1';
     await page.locator('.fv-success [data-action=flow-restart]').click();
     await page.locator('[data-action=inst-pick][data-id=pc]').click();
+    await page.getByRole('button', { name: 'Escribir mis datos' }).click();
     await page.getByLabel('Usuario o DNI').fill(FAKE_USER.usuario);
     await page.getByLabel('Contraseña', { exact: true }).fill(FAKE_USER.pass);
-    await page.getByRole('checkbox').check();
+    await page.locator('#lab-consent').check();
     await page.getByRole('button', { name: 'Conectar y buscar estudios' }).click();
     const fallback = page.getByRole('link', { name: 'Abrir navegador seguro' });
     await fallback.waitFor();
@@ -159,6 +168,7 @@ test('Pérez Cambet: login invisible, PDF en Drive, privacidad y fallback en la 
     await worker.locator('[name=code]').fill('654321');
     await worker.getByRole('button', { name: 'Verificar' }).click();
     await page.waitForSelector('.res-list');
+    assert.equal(google.labCredentials?.metadata(owner.id, 'percamb'), null, 'completing MFA interactively must not save credentials');
     assert.equal(manager.remotePage(challenged.id), worker);
     assert.equal(worker.context(), isolated);
     assert.equal(await fallback.count(), 0);

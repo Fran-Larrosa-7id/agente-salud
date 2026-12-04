@@ -8,12 +8,31 @@ export interface LoginCredentials {
 export class OneUseLogin {
   #value: LoginCredentials | undefined;
 
-  constructor(value: LoginCredentials) {
+  #taken = false;
+  #onConfirmed: (() => void) | undefined;
+
+  constructor(value: LoginCredentials, onConfirmed?: () => void) {
     this.#value = { ...value };
+    this.#onConfirmed = onConfirmed;
+  }
+
+  confirmAuthentication(): void {
+    const persist = this.#onConfirmed;
+    this.#onConfirmed = undefined;
+    const taken = this.#taken;
+    this.#taken = false;
+    try { if (taken) persist?.(); } catch { /* Do not expose storage failures or interrupt the search. */ }
+  }
+
+  cancel(): void {
+    this.#taken = false;
+    this.#onConfirmed = undefined;
+    this.revoke();
   }
 
   take(): LoginCredentials | undefined {
     const value = this.#value;
+    this.#taken ||= !!value;
     this.revoke();
     return value;
   }

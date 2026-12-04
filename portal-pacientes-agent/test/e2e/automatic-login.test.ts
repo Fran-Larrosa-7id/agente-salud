@@ -81,6 +81,7 @@ test('RDC: consentimiento, formulario VisualMedica, error de credenciales, MFA y
   try {
     browser = await chromium.launch({ headless: true, channel: testBrowserChannel });
     const client = await browser.newPage();
+    await client.context().route('https://**/*', route => route.abort());
     await client.goto(portalUrl + '/#/login');
     await client.click('#login-form [type=submit]');
     await client.waitForSelector('.home-head');
@@ -88,6 +89,7 @@ test('RDC: consentimiento, formulario VisualMedica, error de credenciales, MFA y
     const connect = client.getByRole('button', { name: 'Conectar y buscar estudios' });
     const credentials = { username: 'qa@example.test', password: 'synthetic', consent: true };
     const fill = async (password: string) => {
+      await client.getByRole('button', { name: 'Escribir mis datos' }).click();
       await client.getByLabel('E-mail o DNI').fill(credentials.username);
       await client.getByLabel('Contraseña o número de acceso').fill(password);
       await client.locator('#lab-consent').check();

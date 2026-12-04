@@ -45,6 +45,7 @@ test('el MFA posterior al login invisible abre noVNC sobre el mismo Chromium y c
     await client.click('#login-form [type=submit]');
     await client.waitForSelector('.home-head');
     await client.goto(base + '/#/traer?inst=pc');
+    await client.getByRole('button', { name: 'Escribir mis datos' }).click();
     await client.getByLabel('Usuario o DNI').fill(FAKE_USER.usuario);
     await client.getByLabel('Contraseña', { exact: true }).fill(FAKE_USER.pass);
     await client.getByRole('checkbox').check();

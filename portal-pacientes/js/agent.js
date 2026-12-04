@@ -22,7 +22,7 @@
       res = await fetch(base() + path, {
         method,
         credentials: 'same-origin',
-        ...(body?.credentials ? { redirect: 'error' } : {}),
+        ...(body?.credentials || path.startsWith('/api/lab-credentials/') ? { redirect: 'error', cache: 'no-store' } : {}),
         headers: body ? { 'content-type': 'application/json' } : undefined,
         body: body ? JSON.stringify(body) : undefined,
       });
@@ -50,6 +50,8 @@
     call,
     catalog: (sync) => call('GET', '/api/studies' + (sync ? '?sync=1' : '')),
     retryStorage: (id) => call('POST', '/api/imports/' + id + '/retry-storage'),
+    labCredentials: (provider) => call('GET', '/api/lab-credentials/' + encodeURIComponent(provider)),
+    forgetLabCredentials: (provider) => call('DELETE', '/api/lab-credentials/' + encodeURIComponent(provider), {}),
     start: (provider, credentials) => call('POST', '/api/imports/' + encodeURIComponent(provider), {
       layout: window.innerWidth <= 600 || window.matchMedia?.('(pointer: coarse)').matches && Math.min(window.innerWidth, window.innerHeight) <= 600 ? 'mobile' : 'desktop',
       credentials,

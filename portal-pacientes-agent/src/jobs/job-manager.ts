@@ -82,7 +82,7 @@ export class JobManager {
     }
   }
 
-  create(providerId: string, ownerUserId = 'pilot', layout: 'mobile' | 'desktop' = 'desktop', credentials?: LoginCredentials): ImportJob {
+  create(providerId: string, ownerUserId = 'pilot', layout: 'mobile' | 'desktop' = 'desktop', credentials?: LoginCredentials, onLoginConfirmed?: () => void): ImportJob {
     const { config, providers, log } = this.deps;
     const provider = Object.hasOwn(providers, providerId) ? providers[providerId] : undefined;
     if (!provider) throw new ManagerError('UNKNOWN_PROVIDER', 404);
@@ -107,8 +107,8 @@ export class JobManager {
     job.once('terminal', (state: JobState) => void this.onTerminal(entry, state));
     this.timer(entry, config.jobTtlMs, () => void this.expire(entry));
 
-    const login = credentials && new OneUseLogin(credentials);
-    const revoke = () => login?.revoke();
+    const login = credentials && new OneUseLogin(credentials, onLoginConfirmed);
+    const revoke = () => login?.cancel();
     if (login) job.abort.signal.addEventListener('abort', revoke, { once: true });
     void runner.start(login).catch(() => job.fail(JobState.ERROR, 'INTERNAL')).finally(() => {
       revoke();

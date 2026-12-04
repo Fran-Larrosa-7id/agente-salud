@@ -27,7 +27,7 @@ El Portal tiene dos modos, y el resultado de varios puntos cambia según cuál e
 | **Google** | `AUTH_MODE=google`, `STORAGE_PROVIDER=google_drive` | En el Google Drive del paciente | El que se va a publicar (contenedor en el puerto 8888). |
 | **Piloto** | `AUTH_MODE=pilot`, `STORAGE_PROVIDER=local` | En el navegador del paciente (IndexedDB) | Pruebas internas con usuario y contraseña compartidos. |
 
-`src/config.ts` → `loadConfig()` (líneas 112–138). **Salvo aclaración, este documento describe el modo Google.**
+`src/config.ts` → `loadConfig()` (líneas 112–138). **Salvo aclaración, este documento describe el modo Google.** La sección 5.1 describe cambios experimentales no desplegados.
 
 ---
 
@@ -40,7 +40,7 @@ El Portal tiene dos modos, y el resultado de varios puntos cambia según cuál e
 | Nombre visible | ID token de Google (claim `name`, recortado a 160 caracteres) | SQLite, `users.display_name` | [IMPLEMENTADO] | `src/server/google-oauth.ts` → `verifyIdentity()` (85) |
 | Identificador interno del paciente | SHA-256 de `'portal-google:' + sub` | SQLite (`users.id`) y metadatos de Drive (`pp_owner`) | [IMPLEMENTADO] | `database.ts` → `upsertUser()` (104) |
 | Correo de la última cuenta usada en el dispositivo | Se copia al ingresar | Cookie `portal_account` (httpOnly, 1 año, solo se envía a `/api/auth/google/start`) | [IMPLEMENTADO] | `src/server/portal-auth.ts` → callback (141) y `rememberedAccount()` (29–33) |
-| Usuario/DNI y contraseña del laboratorio | Los escribe el paciente | **Solo en memoria**, se usan una vez (ver §5) | [IMPLEMENTADO] | `src/jobs/login-credentials.ts` → `OneUseLogin` |
+| Usuario/DNI y contraseña del laboratorio | Ingreso manual | **Solo en memoria por defecto**; guardado cifrado voluntario experimental (§5.1) | [IMPLEMENTADO] | `src/jobs/login-credentials.ts` → `OneUseLogin` |
 | Dirección IP | Conexión HTTP | En memoria, para limitar intentos de ingreso (máximo 256 entradas, ventana de 60 s). No se registra en logs. | [IMPLEMENTADO] | `portal-auth.ts` → `rateLimited()` (52–58) |
 | Lista de correos o `sub` autorizados | Variables `GOOGLE_ALLOWED_EMAILS` y `GOOGLE_ALLOWED_SUBS` | Configuración del servidor | [ENTORNO] | `config.ts` (137); `google-oauth.ts` → `verifyIdentity()` (83–84) |
 
@@ -153,6 +153,29 @@ También se guarda la preferencia "oculto" en `study_preferences`.
 - **[PENDIENTE]** El texto que se le muestra al paciente para dar el consentimiento (`consent`) no está revisado legalmente.
 - **[PENDIENTE]** No hay un acuerdo documentado con los laboratorios que autorice el acceso automatizado con las credenciales del paciente.
 
+
+### 5.1 Guardado experimental y voluntario (solo entorno de prueba)
+
+- **[IMPLEMENTADO]** Desactivado por defecto. El ensayo exige `NODE_ENV=test` exacto, modo Google, runner agent, HTTP directo en una interfaz loopback y depuración desactivada. La autorización para usar credenciales se pide para cada búsqueda, incluidos los términos de RDC. En los tres proveedores actuales el uso es transitorio y la casilla de guardado no se ofrece.
+- **[IMPLEMENTADO]** SQLite `lab_credentials`: dueño, institución, generación aleatoria, identificador de clave y un fragmento enmascarado (como máximo dos caracteres finales para usuarios suficientemente largos). Usuario completo y contraseña se cifran juntos con AES-256-GCM, IV aleatorio de 12 bytes y datos autenticados que incluyen dueño, proveedor y generación. La clave no vive en SQLite.
+- **[IMPLEMENTADO]** El servidor solo entrega al dueño autenticado la opción habilitada y el usuario enmascarado. Los endpoints tienen controles de origen, no habilitan CORS para Google, y las respuestas son `no-store`. El valor se descifra solamente al pedir una búsqueda autorizada y pasa al runner en `OneUseLogin`; no se devuelve al navegador ni se añade a jobs, SSE, checkpoints o trazas. Los resultados de pruebas no deben incluir secretos.
+- **[IMPLEMENTADO]** El runner de Pérez Cambet, Centro DM y RDC Chacabuco conserva el login invisible y la intervención manual. Los tres tienen señales para encontrar la sesión y continuar la búsqueda, pero ninguna atribuye inequívocamente la aceptación a los campos exactos del intento, junto con una comprobación final de rechazo, términos y segundo factor. El runner no persiste credenciales en esos flujos. Un laboratorio sintético inyectado en pruebas permite comprobar el guardado tras consentimiento y aceptación explícita del intento.
+- **[IMPLEMENTADO]** La API del ensayo permite consultar, usar con consentimiento y olvidar las entradas preexistentes. La interfaz actual oculta los controles del vault cuando el proveedor no admite guardado. La generación evita que una operación iniciada antes de «Olvidar mis datos» vuelva a guardar una entrada. Olvidar deja una marca técnica sin usuario ni contraseña para bloquear esa carrera. No cancela una conexión ya autorizada y en ejecución.
+- **[PENDIENTE]** No hay un vencimiento automático; en la base activa la entrada permanece hasta actualizarla u olvidarla. Borrar en la app no borra copias anteriores de SQLite/WAL. Excluir el vault de backups siempre que sea viable; si no, cifrar, limitar acceso y retención, mantener clave separada y no restaurar las tablas del vault sobre el estado activo. Antes de restaurar un snapshot de pruebas, excluir o vaciar el vault sin habilitarlo. Antes de uso real se necesita política de retención, restauración y borrado documentada y revisada. Cerrar sesión no equivale a «Olvidar».
+- **[PENDIENTE]** Revisar el riesgo de acceso al servidor con memoria y clave, pérdida de la clave, compromiso de cuenta, acuerdo con proveedores, respuesta ante incidentes y borrado integral de cuenta. El cifrado no protege contra un servidor que tenga acceso a la clave y esté comprometido.
+
+#### Cómo habilitar en pruebas aisladas
+
+Mantener `LAB_CREDENTIALS_ENABLED=false` fuera del ensayo. Usar `NODE_ENV=test`, `HOST=127.0.0.1` o `HOST=::1`, y `PUBLIC_BASE_URL` como `http://127.0.0.1:8787`, `http://localhost:8787` o `http://[::1]:8787` con el mismo `PORT` y la familia IP del listener. Las solicitudes HTTP y conexiones noVNC requieren un socket loopback directo, la autoridad configurada y ausencia de cabeceras de proxy reconocidas. Ejecutar el ensayo sin túnel ni proxy local. Un proceso local que retransmite solicitudes idénticas a las de un cliente local es indistinguible para el servidor.
+
+El vault experimental no está disponible mediante ngrok en Ryzen. Para ensayar, usar un SQLite separado, modo `AUTH_MODE=google` con autenticación simulada y `runner=agent` con fixtures de laboratorio y sin Drive real. Definir `LAB_CREDENTIALS_ENABLED=true` y una `LAB_CREDENTIALS_ENCRYPTION_KEY` sintética (32 bytes base64, distinta de `TOKEN_ENCRYPTION_KEY`).
+
+Por ejemplo, en PowerShell, asignar al proceso sin imprimir el valor: `$env:LAB_CREDENTIALS_ENCRYPTION_KEY = (node -p "require('node:crypto').randomBytes(32).toString('base64')")`. Para probar reinicios, reutilizar ese valor desde el almacén de secretos del entorno de pruebas, no regenerarlo en cada arranque. Para rotar, detener el ensayo, sustituir la clave y eliminar las entradas antiguas y copias según retención; las entradas anteriores no se descifran con la clave nueva y hay que volver a ingresarlas. No hay migración automática de credenciales entre claves.
+
+#### Cambios a revisar en la política de privacidad (no aplicados)
+
+Describir separadamente el acceso temporal, el guardado voluntario, cómo actualizar u olvidar credenciales, los plazos y límites de borrado de copias, las finalidades y la gestión de incidentes. Revisar qué acuerdos se requieren con los proveedores del laboratorio antes de cualquier piloto real.
+
 ## 6. Tokens OAuth y mecanismos de cifrado
 
 | Elemento | Detalle | Etiqueta | Referencia |
@@ -221,7 +244,7 @@ Referencia: `google-oauth.ts` (27–34).
 
 | Dato | Retención | Etiqueta |
 |---|---|---|
-| Credenciales del laboratorio | Hasta su único uso, o hasta que termina el job | [IMPLEMENTADO] |
+| Credenciales del laboratorio | Por defecto hasta su único uso o fin del job; si se opta por guardarlas en el experimento, hasta actualizarlas u olvidarlas (§5.1) | [IMPLEMENTADO] |
 | Job en memoria (lista de estudios, estado) | `JOB_RETENTION_MINUTES` (2) después de terminar, o 5 si terminó bien; máximo `JOB_TTL_MINUTES` (20) | [ENTORNO] (`config.ts` 160–162) |
 | Archivo temporal | Ver §9.1 | [IMPLEMENTADO] + [ENTORNO] |
 | Sesión del Portal | 8 h | [IMPLEMENTADO] (`portal-auth.ts` 47) |

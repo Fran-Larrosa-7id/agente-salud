@@ -1,0 +1,89 @@
+/* Páginas legales del Portal de Pacientes. Mismos tokens que portal-pacientes/css/portal.css,
+   sin fuentes externas: se usa la tipografía del sistema para no cargar recursos de terceros. */
+:root {
+  --navy: #102a43;
+  --teal: #0f8b8d;
+  --teal-ink: #087477;
+  --mint-soft: #eef8f6;
+  --bg: #f7f9fc;
+  --surface: #ffffff;
+  --text: #172033;
+  --text-muted: #4f5a6c;
+  --border: #dce4ec;
+  --warning-ink: #85570f;
+  --warning-soft: #fbf2e3;
+  --warning-line: #e9cf9f;
+  --r-md: 10px;
+  --r-xl: 16px;
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--text); font-family: var(--font);
+  font-size: 1.0625rem; line-height: 1.65; overflow-wrap: break-word;
+}
+a { color: var(--teal-ink); text-underline-offset: 3px; }
+a:focus-visible, .btn:focus-visible { outline: 3px solid var(--teal); outline-offset: 3px; border-radius: 6px; }
+
+.skip { position: absolute; left: 16px; top: -60px; background: var(--navy); color: #fff; padding: 10px 16px; border-radius: var(--r-md); z-index: 10; }
+.skip:focus { top: 12px; }
+
+.wrap { width: 100%; max-width: 760px; margin: 0 auto; padding: 0 16px; }
+
+.top { background: var(--surface); border-bottom: 1px solid var(--border); }
+.top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; flex-wrap: wrap; padding-top: 8px; padding-bottom: 8px; }
+.brand { display: inline-flex; align-items: center; gap: 10px; color: var(--navy); font-weight: 700; text-decoration: none; min-height: 44px; }
+.brand svg { flex: none; }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 10px 20px;
+  border-radius: var(--r-md); font: inherit; font-weight: 600; text-decoration: none; text-align: center;
+}
+.btn-primary { background: var(--navy); color: #fff; }
+.btn-primary:hover { background: #081f33; }
+.btn-secondary { background: var(--surface); color: var(--navy); border: 1px solid var(--border); }
+.btn-secondary:hover { border-color: var(--teal); }
+
+.docnav { margin: 20px 0 0; }
+.docnav ul { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; }
+.docnav a {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 8px 16px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--surface); color: var(--navy); text-decoration: none; font-weight: 600;
+}
+.docnav a[aria-current="page"] { background: var(--mint-soft); border-color: var(--teal); color: var(--teal-ink); }
+
+.draft {
+  margin: 20px 0 0; padding: 14px 16px; border: 1px solid var(--warning-line); border-radius: var(--r-md);
+  background: var(--warning-soft); color: var(--warning-ink);
+}
+.draft strong { display: block; }
+.draft p { margin: 4px 0 0; }
+
+.doc { margin: 20px 0 32px; padding: 28px 20px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-xl); }
+.doc h1 { margin: 0; color: var(--navy); font-size: clamp(1.625rem, 1.3rem + 1.4vw, 2.125rem); line-height: 1.2; letter-spacing: -0.01em; }
+.doc .subtitle { margin: 6px 0 0; color: var(--text-muted); font-weight: 600; }
+.meta { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 16px 0 0; padding: 12px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.meta div { display: flex; flex-wrap: wrap; column-gap: 6px; }
+.meta dt { color: var(--text-muted); }
+.meta dd { margin: 0; font-weight: 600; }
+.doc h2 { margin: 32px 0 8px; color: var(--navy); font-size: 1.25rem; line-height: 1.3; }
+.doc p, .doc ul { margin: 0 0 12px; max-width: 68ch; }
+.doc ul { padding-left: 1.25em; }
+.doc li { margin: 4px 0; }
+.doc code { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 0.9em; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 1px 5px; word-break: break-all; }
+.pending { background: #fff4d6; color: var(--warning-ink); padding: 0 4px; border-radius: 4px; font-weight: 600; }
+.address p { margin: 0; }
+
+.foot { padding: 0 0 40px; }
+.foot .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+.foot p { margin: 0; color: var(--text-muted); font-size: 0.9375rem; }
+
+@media (min-width: 720px) {
+  .doc { padding: 40px 48px; }
+}
+@media print {
+  .top .btn, .docnav, .foot .btn, .skip { display: none; }
+  body { background: #fff; }
+  .doc { border: 0; padding: 0; }
+}

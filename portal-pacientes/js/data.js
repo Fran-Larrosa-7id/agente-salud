@@ -10,9 +10,6 @@
     { id: 'cdm', name: 'Centro DM', kind: 'Diagnóstico por imágenes', city: 'CABA', mono: 'CDM', tone: 'sky', compatible: true, featured: true, live: 'centrodm', host: 'estudios.centrodm.com.ar' },
     { id: 'rdc', name: 'RDC Chacabuco', kind: 'Diagnóstico por imágenes', city: '', mono: 'RDC', tone: 'sky', compatible: true, featured: true, live: 'rdcchacabuco', host: 'rdcchacabuco.from-ar.com' },
   ];
-  /* Ayuda humana: completar SOLO con datos reales del centro (por ejemplo { phone: '+54 11 ...', whatsapp: '+54 9 11 ...', hours: 'Lunes a viernes de 8 a 18' }).
-     Mientras sea null, el Portal no muestra ningún teléfono ni WhatsApp. */
-  P.HELP_CONTACT = null;
   P.SELF = { id: 'yo', name: 'Declarado por vos', kind: 'Dato propio', mono: '', tone: 'self' };
   P.findImportable = () => [];
   function seed() {

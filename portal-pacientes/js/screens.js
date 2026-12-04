@@ -241,8 +241,7 @@
       : ['No tenés que hacer nada. Cuando ' + P.esc(P.inst(s.inst).name) + ' termine, el resultado aparece acá.'];
     return '<section class="card explain" aria-labelledby="h-que">' + cardHead('Qué es este estudio', null, 'h-que') +
       '<p>' + (WHAT_IS[s.type] || WHAT_IS.otros) + '</p>' +
-      '<h3 class="explain-h">Qué podés hacer ahora</h3><ol class="explain-steps">' + steps.map(t => '<li>' + t + '</li>').join('') + '</ol>' +
-      P.helpLine() + '</section>';
+      '<h3 class="explain-h">Qué podés hacer ahora</h3><ol class="explain-steps">' + steps.map(t => '<li>' + t + '</li>').join('') + '</ol></section>';
   }
   S.estudio = function (r) {
     const s = P.study(r.parts[1]);
@@ -610,8 +609,8 @@
         pageHead('Ayuda', 'Respuestas a las preguntas más comunes.') +
         '<div class="help-grid"><div class="qa">' + faq.map((f) =>
           '<details class="qa-item"><summary><span>' + f[0] + '</span>' + ic('plus', 20, 'qa-ic') + '</summary><div class="qa-a"><p>' + f[1] + '</p></div></details>').join('') + '</div>' +
-        '<div class="help-side">' + P.helpPanel() + '<aside class="panel help-contact"><h2 class="sec-title">¿Tenés estudios en otra institución?</h2><p class="muted mt-2">Elegí una institución disponible e importá los archivos que quieras conservar.</p><a class="btn btn-accent mt-4" href="#/traer">' + ic('import', 20) + 'Traer mis estudios</a>' +
-        '<p class="help-med">' + ic('info', 18) + '<span>Por consultas médicas, comunicate con tu institución de salud.</span></p></aside></div></div>',
+        '<div class="help-side"><aside class="panel help-contact"><h2 class="sec-title">¿Tenés estudios en otra institución?</h2><p class="muted mt-2">Elegí una institución disponible e importá los archivos que quieras conservar.</p><a class="btn btn-accent mt-4" href="#/traer">' + ic('import', 20) + 'Traer mis estudios</a>' +
+        '<p class="help-med">' + ic('info', 18) + '<span>Por consultas médicas, comunicate con tu institución de salud.</span></p>' + P.legalLinks('help-legal') + '</aside></div></div>',
     };
   };
 })();

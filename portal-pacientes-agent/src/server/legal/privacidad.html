@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Política de Privacidad (borrador) · Portal de Pacientes</title>
+<link rel="icon" type="image/png" sizes="32x32" href="/css/img/icono-32.png?v=2">
+<link rel="icon" type="image/png" sizes="64x64" href="/css/img/icono-64.png?v=2">
+<link rel="apple-touch-icon" href="/css/img/icono-180.png?v=2">
+<link rel="stylesheet" href="/legal-assets/legal.css">
+</head>
+<body>
+<a class="skip" href="#contenido">Saltar al contenido</a>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/css/img/icono-64.png?v=2" width="32" height="32" alt="">Portal de Pacientes</a>
+    <a class="btn btn-secondary" href="/">Volver al Portal</a>
+  </div>
+</header>
+
+<main id="contenido" class="wrap">
+  <nav class="docnav" aria-label="Documentos legales">
+    <ul>
+      <li><a href="/privacidad" aria-current="page">Política de Privacidad</a></li>
+      <li><a href="/terminos">Términos y Condiciones</a></li>
+    </ul>
+  </nav>
+
+  <div class="draft" role="note">
+    <strong>Borrador para revisión legal. Todavía no está vigente.</strong>
+    <p>Faltan datos institucionales y la aprobación legal. Esta página existe solo en el entorno de desarrollo.</p>
+  </div>
+
+  <article class="doc">
+    <h1>Política de Privacidad</h1>
+    <p class="subtitle">Portal de Pacientes — Vertical Salud</p>
+    <dl class="meta">
+      <div><dt>Versión:</dt><dd>1.0 — Borrador para revisión legal</dd></div>
+      <div><dt>Fecha de elaboración:</dt><dd><time datetime="2026-12-03">3 de diciembre de 2026</time></dd></div>
+    </dl>
+
+    <h2>1. Responsable del tratamiento</h2>
+    <p>Portal de Pacientes es una plataforma tecnológica desarrollada por 7Ideas, en el marco de su solución Vertical Salud.</p>
+    <p>Responsable del tratamiento: <mark class="pending">[RAZÓN SOCIAL COMPLETA]</mark>.<br>
+    CUIT: <mark class="pending">[COMPLETAR]</mark>.<br>
+    Domicilio legal: <mark class="pending">[COMPLETAR]</mark>.<br>
+    Correo electrónico para consultas de privacidad: <mark class="pending">[COMPLETAR]</mark>.</p>
+
+    <h2>2. Finalidad del servicio</h2>
+    <p>El Portal permite a los usuarios recuperar, organizar, almacenar y consultar sus estudios médicos provenientes de instituciones compatibles, utilizando su propia cuenta de Google Drive.</p>
+    <p>La plataforma facilita el acceso a documentación médica y no presta servicios de diagnóstico, tratamiento ni asesoramiento médico.</p>
+
+    <h2>3. Información personal recopilada</h2>
+    <p>Para proporcionar el servicio, el Portal procesa:</p>
+    <ul>
+      <li>Nombre y dirección de correo electrónico asociados a la cuenta de Google.</li>
+      <li>Identificadores de usuario y sesión.</li>
+      <li>Institución de procedencia de los estudios.</li>
+      <li>Títulos, fechas, tipos y características técnicas de los documentos.</li>
+      <li>Identificadores y referencias de archivos almacenados en Google Drive.</li>
+      <li>Preferencias de visualización y organización.</li>
+    </ul>
+    <p>También se procesan temporalmente los datos de acceso a las instituciones seleccionadas por el usuario y los documentos médicos recuperados.</p>
+    <p>La información relativa a la salud constituye un dato sensible y requiere medidas especiales de protección.</p>
+
+    <h2>4. Inicio de sesión con Google</h2>
+    <p>El Portal utiliza los servicios de autenticación de Google para identificar al usuario.</p>
+    <p>Se solicitan los permisos <code>openid</code>, <code>email</code> y <code>profile</code>, necesarios para establecer su identidad y administrar su sesión.</p>
+    <p>El Portal no solicita ni almacena la contraseña de la cuenta de Google.</p>
+
+    <h2>5. Integración con Google Drive</h2>
+    <p>La conexión con Google Drive requiere una autorización independiente del inicio de sesión.</p>
+    <p>El permiso solicitado es <code>https://www.googleapis.com/auth/drive.file</code>, que limita el acceso a los archivos utilizados con la aplicación.</p>
+    <p>El Portal utiliza este permiso para crear, consultar, organizar, recuperar y gestionar los documentos correspondientes a su biblioteca.</p>
+    <p>No recorre ni solicita acceso general a la totalidad de los archivos personales del usuario.</p>
+    <p>Los documentos médicos se almacenan en el Google Drive del propio usuario y utilizan su cuota de almacenamiento.</p>
+    <p>El tratamiento de los datos obtenidos mediante las APIs de Google deberá ajustarse a la Política de Datos de Usuario de los Servicios de API de Google, incluidos sus requisitos de Uso Limitado.</p>
+
+    <h2>6. Acceso a instituciones médicas</h2>
+    <p>Cuando el usuario solicita recuperar un estudio, el Portal puede requerir sus credenciales de acceso a la institución correspondiente.</p>
+    <p>Estas credenciales:</p>
+    <ul>
+      <li>Se utilizan para ejecutar la operación solicitada.</li>
+      <li>Se mantienen temporalmente en memoria.</li>
+      <li>No se almacenan permanentemente en la base de datos.</li>
+      <li>No se incorporan intencionalmente a los registros de actividad de la aplicación.</li>
+      <li>Se descartan después de su utilización, cancelación o finalización del proceso.</li>
+    </ul>
+    <p>El acceso automatizado se realiza mediante sesiones de navegador aisladas.</p>
+    <p>Cuando una institución solicita verificaciones adicionales, el usuario puede necesitar intervenir directamente para completarlas.</p>
+
+    <h2>7. Almacenamiento de la información</h2>
+    <p>La plataforma utiliza tres espacios principales de almacenamiento:</p>
+    <p><strong>Servidor del Portal:</strong> conserva la información de identificación, sesiones, conexiones autorizadas, catálogo de estudios y preferencias asociadas.</p>
+    <p><strong>Google Drive:</strong> conserva los archivos médicos originales recuperados por el usuario.</p>
+    <p><strong>Dispositivo del usuario:</strong> conserva información del catálogo, preferencias, actividad y datos de salud que el usuario registra localmente.</p>
+    <p>Los documentos médicos también pueden almacenarse temporalmente en el servidor durante su recuperación, transferencia o reintento de subida.</p>
+
+    <h2>8. Conservación de los datos</h2>
+    <p>Las credenciales de las instituciones se descartan una vez utilizadas o finalizada la operación.</p>
+    <p>Los archivos temporales están sujetos a mecanismos automáticos de limpieza y a los períodos de retención configurados en el servidor.</p>
+    <p>Los tokens de Google Drive se conservan cifrados mientras la conexión permanece activa.</p>
+    <p>Actualmente, los datos de identificación, catálogo y preferencias del usuario permanecen en la base de datos sin un plazo automático de eliminación.</p>
+    <p>Los archivos almacenados en Google Drive permanecen sujetos a las decisiones del usuario y a las condiciones del servicio de Google.</p>
+    <p>La información local del navegador puede conservarse después del cierre de sesión.</p>
+
+    <h2>9. Medidas de seguridad</h2>
+    <p>El Portal implementa medidas técnicas destinadas a proteger la información, entre ellas:</p>
+    <ul>
+      <li>Autenticación mediante Google.</li>
+      <li>Cifrado de tokens de autorización.</li>
+      <li>Separación de datos y sesiones entre usuarios.</li>
+      <li>Contextos de navegación aislados.</li>
+      <li>Restricciones de acceso a dominios autorizados.</li>
+      <li>Verificación de integridad de los documentos.</li>
+      <li>Limitación de información sensible en registros técnicos.</li>
+      <li>Gestión temporal de credenciales.</li>
+    </ul>
+    <p>Estas medidas no constituyen una garantía absoluta frente a incidentes informáticos.</p>
+
+    <h2>10. Servicios de terceros</h2>
+    <p>Para prestar sus funcionalidades, el Portal interactúa con:</p>
+    <ul>
+      <li>Google, para autenticación, almacenamiento y gestión de documentos.</li>
+      <li>Las instituciones médicas seleccionadas por el usuario.</li>
+      <li>Los proveedores de conectividad, infraestructura y acceso seguro utilizados para operar la plataforma, incluido ngrok en el entorno actual.</li>
+      <li>Google Fonts, para determinados recursos tipográficos.</li>
+    </ul>
+    <p>Estos proveedores pueden procesar información necesaria para el funcionamiento de sus servicios, de acuerdo con sus propias condiciones y políticas de privacidad.</p>
+    <p>En el modo Google actualmente implementado, no se utilizan servicios externos de inteligencia artificial para procesar los documentos médicos.</p>
+
+    <h2>11. Finalidades excluidas</h2>
+    <p>La política de tratamiento propuesta para el Portal excluye:</p>
+    <ul>
+      <li>La comercialización de datos médicos.</li>
+      <li>La utilización de información médica para publicidad personalizada.</li>
+      <li>La elaboración de perfiles comerciales basados en datos de salud.</li>
+      <li>El entrenamiento de modelos externos de inteligencia artificial mediante los documentos recuperados.</li>
+      <li>La utilización de los datos obtenidos de Google para finalidades ajenas a las funcionalidades autorizadas.</li>
+    </ul>
+
+    <h2>12. Cookies y almacenamiento local</h2>
+    <p>El Portal utiliza cookies y mecanismos de almacenamiento local para administrar sesiones, mantener preferencias y facilitar el funcionamiento de la aplicación.</p>
+    <p>Algunos datos pueden permanecer en el dispositivo después de cerrar sesión, incluida la información asociada a la última cuenta utilizada.</p>
+    <p>Se recomienda utilizar dispositivos de confianza y eliminar los datos del navegador cuando se acceda desde equipos compartidos.</p>
+
+    <h2>13. Desconexión de Google Drive</h2>
+    <p>El usuario puede desconectar su cuenta de Google Drive desde el Portal.</p>
+    <p>Esta operación elimina las credenciales de autorización almacenadas y solicita su revocación ante Google.</p>
+    <p>Desconectar Drive no elimina automáticamente los documentos almacenados en la cuenta del usuario ni la información del catálogo conservada por el Portal.</p>
+    <p>Los permisos también pueden administrarse desde la configuración de seguridad de la cuenta de Google.</p>
+
+    <h2>14. Derechos de los usuarios</h2>
+    <p>Los titulares de los datos podrán ejercer los derechos de acceso, rectificación, actualización y supresión previstos en la Ley 25.326 y demás normativa aplicable.</p>
+    <p>Las solicitudes deberán dirigirse al canal de contacto indicado en esta política.</p>
+    <p>La plataforma actualmente no dispone de una función automatizada para eliminar integralmente una cuenta o exportar toda la información conservada en el servidor.</p>
+    <p>La atención de estas solicitudes deberá realizarse mediante un procedimiento institucional habilitado para tal finalidad.</p>
+    <p>La Agencia de Acceso a la Información Pública es la autoridad nacional de control en materia de protección de datos personales.</p>
+
+    <h2>15. Modificaciones de esta política</h2>
+    <p>La política podrá actualizarse cuando se incorporen funcionalidades, cambien los servicios utilizados o se modifiquen las obligaciones aplicables.</p>
+    <p>Las modificaciones relevantes deberán comunicarse mediante mecanismos adecuados.</p>
+
+    <h2>16. Contacto</h2>
+    <p>Para consultas sobre privacidad, protección de datos personales o funcionamiento del servicio:</p>
+    <div class="address">
+      <p>7Ideas — Vertical Salud</p>
+      <p>Correo electrónico: <mark class="pending">[COMPLETAR]</mark></p>
+      <p>Domicilio legal: <mark class="pending">[COMPLETAR]</mark></p>
+    </div>
+  </article>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <p>Una solución de 7Ideas · Vertical Salud</p>
+    <a class="btn btn-primary" href="/">Volver al Portal</a>
+  </div>
+</footer>
+</body>
+</html>

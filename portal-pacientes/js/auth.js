@@ -60,7 +60,7 @@
 
   const brand = '<header class="auth-top"><div class="auth-wrap"><div class="auth-logo">' + P.logo(40) +
     '<span><span class="brand-name">Portal de Pacientes</span><span class="brand-sub">Vertical Salud</span></span></div></div></header>';
-  const foot = '<footer class="auth-foot"><div class="auth-wrap">Una solución de 7Ideas · Vertical Salud</div></footer>';
+  const foot = () => '<footer class="auth-foot"><div class="auth-wrap auth-foot-in"><span>Una solución de 7Ideas · Vertical Salud</span>' + P.legalLinks() + '</div></footer>';
 
   const hero = '<div class="auth-hero"><h1 class="auth-h" tabindex="-1">Tus resultados, <span class="auth-h-accent">sin salir a buscarlos.</span></h1>' +
     '<p class="auth-lead">Traemos tus análisis y estudios de imágenes de cada institución y los guardamos en tu propio Google Drive. Todo en un solo lugar, cuando lo necesites.</p></div>';
@@ -157,7 +157,7 @@
       hero + '<section class="auth-card' + (o.bare ? ' auth-card-bare' : '') + '" aria-labelledby="access-h">' + card + '</section>' + (o.info ? quick : '') +
       '</div></main></div>' +
       '<div class="auth-wrap auth-more">' + (o.info ? steps : '') + institutions() + (o.info ? faq : '') + '</div>' +
-      foot + '</div>'
+      foot() + '</div>'
     );
   }
 

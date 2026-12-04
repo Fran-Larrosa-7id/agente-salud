@@ -36,7 +36,7 @@ Cada cambio se revisa contra estos perfiles. Una persona puede estar en varios a
 | Título de bloque o estado vacío | 1.1875rem, peso 650. |
 | Cuerpo | 1rem / 1.5. |
 | Secundario (fechas, institución, ayudas) | 0.9375rem. Es el mínimo para texto que se lee. |
-| Mínimo (badges, nav de tablet y bottomnav) | 0.875rem, peso 600. Las etiquetas de la bottomnav se topean en 16px (`min(0.875rem, 16px)`) para que las cinco entren con letra Muy grande. |
+| Mínimo (badges, nav de tablet y bottomnav) | 0.875rem, peso 600. Las etiquetas de la bottomnav se topean en 16px (`min(0.875rem, 16px)`) para que las cuatro entren con letra Muy grande. |
 
 La excepción son los elementos que imitan un documento o un sitio externo (`.sheet-*`, `.url`, `.ext-brand`) y las iniciales dentro de círculos.
 
@@ -138,7 +138,7 @@ Las acciones se conectan por `data-action` con delegación de eventos. Los compo
 - Las ilustraciones son decorativas (`aria-hidden="true"`). El texto de al lado explica lo mismo.
 - El tamaño de texto se puede agrandar desde Mi cuenta hasta 150% sin romper el layout. Los layouts usan `minmax(min(100%, …), 1fr)` y `min-width: 0` para achicarse. Los títulos largos se cortan con guion.
 - El detalle del estudio explica qué es y qué se puede hacer ahora, con lenguaje común. Nunca interpreta un resultado.
-- Ayuda humana: `P.HELP_CONTACT` en `js/data.js`. Mientras sea `null` no se muestra ningún teléfono ni WhatsApp. Solo se completa con datos reales del centro.
+- No hay ayuda humana (teléfono ni WhatsApp): el Portal no promete atención que hoy nadie brinda. Si en el futuro existe un canal real y atendido, se agrega como función nueva.
 
 ### Acceso de acompañante (pendiente, requiere decisión)
 

@@ -12,6 +12,7 @@ import type { ProviderConfig } from '../providers/types.js';
 import { streamJobEvents } from './sse.js';
 import { desktopHtml, interactive, type RemoteDesktop } from './remote-desktop.js';
 import { installPortalAuth, isSecureRequest, requestOrigin } from './portal-auth.js';
+import { installLegalPages, legalPagesEnabled } from './legal-pages.js';
 import type { GoogleServices } from './google-services.js';
 import { CloudError } from '../storage/errors.js';
 import type { StoredStudy } from '../storage/database.js';
@@ -22,6 +23,8 @@ export interface AppDeps {
   providers: Record<string, ProviderConfig>;
   desktop?: RemoteDesktop;
   google?: GoogleServices;
+  /** Páginas legales en borrador: por defecto, solo fuera de producción. */
+  legalPages?: boolean;
   info: {
     runner: string;
     model: string;
@@ -31,11 +34,13 @@ export interface AppDeps {
   };
 }
 
-export function createApp({ config, manager, providers, info, desktop, google }: AppDeps) {
+export function createApp({ config, manager, providers, info, desktop, google, legalPages = legalPagesEnabled() }: AppDeps) {
   const app = express();
   app.disable('x-powered-by');
   app.set('etag', false);
   app.get('/health', (_req, res) => res.set('cache-control', 'no-store').json({ ok: true }));
+  // Públicas, sin sesión: se registran antes de la autenticación del Portal.
+  installLegalPages(app, legalPages);
   const labLoginForms = info.runner === 'agent' && (config.authMode === 'google' || config.portalAuth) ? Object.fromEntries(
     Object.values(providers).filter(p => p.loginForm).map(p => [p.id, p.loginForm!.usernameLabel]),
   ) : undefined;

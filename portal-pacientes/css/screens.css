@@ -389,9 +389,6 @@
 .explain-steps { display: grid; gap: 10px; margin: 0; padding-left: 1.4em; list-style: decimal; }
 .explain-steps li { padding-left: 4px; line-height: 1.5; }
 .explain-steps li::marker { color: var(--teal-ink); font-weight: 700; }
-.help-line { display: flex; gap: 10px; align-items: flex-start; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
-.help-line svg { flex-shrink: 0; margin-top: 3px; color: var(--teal-ink); }
-.help-line a { color: var(--teal-ink); font-weight: 600; }
 .help-side { display: grid; gap: 20px; align-content: start; min-width: 0; }
 /* Con letra muy grande, las palabras largas de los títulos se cortan con guion en vez de salirse de la pantalla. */
 .page-title, .detail-meta { hyphens: auto; overflow-wrap: break-word; }
@@ -672,6 +669,12 @@
 .faq-item p { padding: 0 20px 18px; max-width: 68ch; font-size: 1rem; color: var(--text); }
 
 .auth-foot { padding: 20px 0 max(20px, env(safe-area-inset-bottom)); border-top: 1px solid var(--border); background: var(--surface); color: var(--text-muted); font-size: 0.9375rem; }
+.auth-foot-in { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 24px; }
+/* Enlaces a Privacidad y Términos (login y Ayuda). */
+.legal-links { display: flex; flex-wrap: wrap; gap: 0 20px; }
+.legal-links[hidden] { display: none; }
+.legal-links a { display: inline-flex; align-items: center; min-height: 44px; color: var(--teal-ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.help-legal { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--line); }
 
 @media (min-width: 480px) {
   .auth-card { padding: 32px; }
